@@ -593,7 +593,8 @@ function cardHtml(c){
 }
 
 const BUN=new Map();
-function bundle(r){const p=r.split('_'),k0=p[1]+'_'+p[3],k=LANG+':'+k0;if(!BUN.has(k))BUN.set(k,fetch((EN()?'imgb_en/':'imgb/')+k0+'.json').then(x=>x.ok?x.json():{}).catch(()=>({})));return BUN.get(k)}
+function bundle(r){if(window.AltUniques)return Promise.resolve({}); // sur le site les images sont des fichiers : plus de demande perdue avant chaque série
+ const p=r.split('_'),k0=p[1]+'_'+p[3],k=LANG+':'+k0;if(!BUN.has(k))BUN.set(k,fetch((EN()?'imgb_en/':'imgb/')+k0+'.json').then(x=>x.ok?x.json():{}).catch(()=>({})));return BUN.get(k)}
 const ARTRX=/^ALT_[A-Z0-9]+_[A-Z]_[A-Z]{2}_\d+_(C|R1|R2)(_[A-Z0-9]{3})?$/;
 function artUrl(a){return 'https://cdn.alteredcore.org/cards/'+(EN()?'en':'fr')+'/'+a.split('_')[1]+'/'+a+'.webp'}
 function cleanArt(a){const o={};if(a&&typeof a==='object')for(const [k,v] of Object.entries(a))if(ARTRX.test(String(v))&&/^ALT_/.test(k))o[k]=String(v);return o}

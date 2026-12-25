@@ -46,6 +46,8 @@
 
   function mk(s, ref, owner) { const id = 'c' + (s.nid++); s.cards[id] = { id, ref, owner, boost: 0, ex: false, fleeting: false, anchored: false, asleep: false }; return id; }
   function log(s, m) { s.log.push({ d: s.day, m }); if (s.log.length > 300) s.log.splice(0, s.log.length - 300); }
+  // Étapes intermédiaires (carte posée, Crépuscule, Nuit, Matin) : l'interface peut les montrer une par une ; sans effet sur les règles
+  const step = (s, l, x) => { const f = root.AlteredEngine && root.AlteredEngine.onStep; if (f) f(s, l, x); };
 
   function draw(s, p) {
     const P = s.players[p];
@@ -646,7 +648,7 @@
       case 'nextFlag': (P.nf = P.nf || []).push({ f: a.f, max: a.max }); log(s, '→ le prochain personnage de ' + P.name + ' sera ' + (a.f === 'anchored' ? 'ancré' : 'endormi') + '.'); break;
       case 'afterRest': (s.afterRest = s.afterRest || []).push({ p, self, act: a.act }); log(s, '→ effet prévu après le repos de cette nuit.'); break;
       case 'dice': { const r = 1 + Math.floor(Math.random() * 6); ev(s, { k: 'dice', p, r }); log(s, '🎲 ' + P.name + ' lance un dé : ' + r + '.'); const o = a.outs.find(x => r >= x.lo && r <= x.hi); if (o) o.acts.forEach(x => doAction(s, p, self, x, db, ctx)); break; }
-      case 'if': { const r = evalCond(s, p, self, a.c, db, ctx); log(s, '→ condition « ' + a.c + ' » : ' + (r ? 'remplie' : 'non remplie') + '.'); (r ? a.t : a.o).forEach(x => doAction(s, p, self, x, db, ctx)); break; }
+      case 'if': { const r = evalCond(s, p, self, a.c, db, ctx); log(s, r ? '→ condition remplie.' : '→ condition non remplie.'); (r ? a.t : a.o).forEach(x => doAction(s, p, self, x, db, ctx)); break; }
       case 'boostPer': { const n = (countPer(s, p, self, a.per, db, ctx) || 0) * a.n; const k = s.cards[self]; if (k && n > 0) { const before = k.boost; k.boost = a.max != null ? Math.min(a.max, k.boost + n) : k.boost + n; log(s, '→ ' + nm() + ' gagne ' + (k.boost - before) + ' boost(s).'); } break; }
       case 'oppBack': { const e = expOf(s, self); if (e) { const O = s.players[1 - p]; const np = O.pos[e] - (e === 'H' ? 1 : -1); O.pos[e] = Math.max(0, Math.min(LAST, np)); log(s, '→ l’expédition ' + (e === 'H' ? 'Héros' : 'Compagnon') + ' de ' + O.name + ' recule.'); } break; }
       case 'ascendMine': { const e = expOf(s, self); if (e) { (P.asc = P.asc || {})[e] = true; log(s, '→ l’expédition ' + (e === 'H' ? 'Héros' : 'Compagnon') + ' de ' + P.name + ' s’élève.'); } break; }
@@ -935,7 +937,7 @@
           for (const P of s.players) { P.mana = P.mana.filter(m => { if (m.tmp) { delete s.cards[m.id]; return false; } return true; }); P.mana.forEach(m => m.ex = false); [P.hero, ...P.lm, ...P.exp.H, ...P.exp.C, ...P.reserve].forEach(id => { if (id && s.cards[id]) s.cards[id].ex = false; }); }
           for (let p = 0; p < 2; p++) { draw(s, p); draw(s, p); }
           log(s, 'Jour ' + s.day + ' — Matin : ' + s.players[s.first].name + ' devient premier joueur, tout se redresse, chacun pioche 2 cartes.');
-          s.step = 'EXPAND'; s.ready = [false, false]; continue;
+          s.step = 'EXPAND'; s.ready = [false, false]; step(s, 'morning'); continue;
         }
         case 'EXPAND': if (s.ready[0] && s.ready[1]) { s.ready = [false, false]; s.phase = 'NOON'; s.step = 'NOON'; continue; } return;
         case 'NOON':
@@ -959,7 +961,7 @@
           if (s.nightDay !== s.day) { s.nightDay = s.day; s.nightManual = noonAuto(s, db, 'night'); if (s.choices.length) return; }
           if (s.nightManual && !(s.ready[0] && s.ready[1]) && s.pending !== 'night-done') { if (s.pending !== 'night') { s.pending = 'night'; if (Array.isArray(s.nightManual)) s.ready = [!s.nightManual[0], !s.nightManual[1]]; log(s, 'Nuit : appliquez les effets « À la Nuit », puis validez.'); } return; }
           s.pending = null; s.ready = [false, false];
-          rest(s, db);
+          rest(s, db); step(s, 'night');
           if (s.afterRest && s.afterRest.length) { const L = s.afterRest; s.afterRest = []; L.forEach(x => doAction(s, x.p, x.self, x.act, db)); }
           s.step = 'CLEANUP'; if (s.choices.length) return; continue;
         case 'CLEANUP': {
@@ -996,6 +998,7 @@
       P.pos[e] = np; ev(s, { k: 'fwd', p, e });
       log(s, 'Crépuscule : l’expédition ' + (e === 'H' ? 'Héros' : 'Compagnon') + ' de ' + P.name + ' avance (' + win.map(tl).join(', ') + ').');
     }
+    step(s, 'dusk', { moves: moves.reduce((o, m) => { o[m[0] + m[1]] = m[2]; return o; }, {}) });
     for (let p = 0; p < 2; p++) for (const e of ['H', 'C']) if (!moves.some(m => m[0] === p && m[1] === e)) ev(s, { k: 'fail', p, e });
     processEvents(s, db);
     if (!moves.length) log(s, 'Crépuscule : aucune expédition n’avance.');
@@ -1111,7 +1114,7 @@
         if (d.t === 'CHARACTER') { ev(s, { k: 'join', p, id: a.id, e: a.e === 'C' ? 'C' : 'H' }); ev(s, { k: 'char', p, id: a.id }); }
         if (/PERMANENT/.test(d.t)) ev(s, { k: 'perm', p, id: a.id });
         if (d.t === 'SPELL') ev(s, { k: 'spell', p, id: a.id });
-        s.played = (s.played || 0) + 1;
+        s.played = (s.played || 0) + 1; step(s, 'play', { id: a.id });
         const fx = onPlay(s, p, a.id, fromRes, db);
         if (fx.manual) log(s, '⚠ ' + name(a.id) + ' : une partie de l’effet est à appliquer à la main.');
         s.lastPlayed = { id: a.id, by: p };
@@ -1127,9 +1130,10 @@
         if (s.step !== 'CLEANUP') return 'Pas maintenant';
         const keepR = (a.keepR || []).filter(id => P.reserve.includes(id)).slice(0, P.rl);
         const keepL = (a.keepL || []).filter(id => P.lm.includes(id)).slice(0, P.ll);
-        if (P.reserve.length > P.rl) for (const id of P.reserve.slice()) if (!keepR.includes(id)) moveTo(s, id, 'discard');
-        if (P.lm.length > P.ll) for (const id of P.lm.slice()) if (!keepL.includes(id)) moveTo(s, id, 'discard');
-        s.ready[p] = true; log(s, P.name + ' fait le ménage de fin de journée.'); break;
+        const out = [];
+        if (P.reserve.length > P.rl) for (const id of P.reserve.slice()) if (!keepR.includes(id)) { out.push(name(id)); moveTo(s, id, 'discard'); }
+        if (P.lm.length > P.ll) for (const id of P.lm.slice()) if (!keepL.includes(id)) { out.push(name(id)); moveTo(s, id, 'discard'); }
+        s.ready[p] = true; if (out.length) log(s, P.name + ' défausse ' + out.join(', ') + ' (fin de journée).'); break;
       }
       // Outils manuels pour appliquer les effets des cartes
       case 'move': {
@@ -1211,5 +1215,5 @@
     }
     return best;
   }
-  root.AlteredEngine = { playCost, supportBody, parseBody, clauses, newGame, addPlayer, advance, act, view, totals, kw, num, distance, readyMana, LAST };
+  root.AlteredEngine = { onStep: null, playCost, supportBody, parseBody, clauses, newGame, addPlayer, advance, act, view, totals, kw, num, distance, readyMana, LAST };
 })(typeof window !== 'undefined' ? window : globalThis);

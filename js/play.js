@@ -185,7 +185,7 @@
     mode = 'guest'; me = 1; $('lobbyMsg').textContent = 'Connexion…';
     net = NET.join(code, m => {
       if (!m) return;
-      if (m.type === 'state') { addArt(m.art); if (m.uq && window.AltUniques) for (const v of Object.values(m.uq)) { const c = AltUniques.sanitize(v); if (c) DB[c.r] = c; } V = m.v; showGame(); render(); }
+      if (m.type === 'state') { addArt(m.art); if (m.uq && window.AltUniques) for (const v of Object.values(m.uq)) { const c = AltUniques.sanitize(v); if (c) DB[c.r] = c; } if (!V) V = m.v; showGame(true); present(Array.isArray(m.seq) ? m.seq.slice(0, 6) : [], m.v); }
       else if (m.type === 'err') flash(m.m);
       else if (m.type === 'full') { $('lobbyMsg').innerHTML = '<span class="err">Cette partie a déjà deux joueurs.</span>'; }
     }, (st, x) => {
@@ -223,7 +223,10 @@
   }
 
   let hist = [];
-  function applyAct(p, a) { const snap = JSON.stringify(S); const err = E.act(S, p, a, DB); if (!err) { hist.push({ s: snap, by: p }); if (hist.length > 40) hist.shift(); } return err; }
+  let FR = [];   // étapes de la dernière action (carte posée, Crépuscule, Nuit, Matin), montrées une par une
+  function applyAct(p, a) { const snap = JSON.stringify(S), fr = []; E.onStep = (s, l, x) => { if (s === S && SPD) fr.push({ l, x, s: JSON.stringify(s) }); };
+    let err; try { err = E.act(S, p, a, DB); } finally { E.onStep = null; }
+    if (!err) { FR.push(...fr); hist.push({ s: snap, by: p }); if (hist.length > 40) hist.shift(); } return err; }
   function undo(p) {
     const last = hist[hist.length - 1]; if (!last) return 'Rien à annuler.';
     if (mode === 'ai') { while (hist.length && hist[hist.length - 1].by !== p) hist.pop(); const l = hist.pop(); if (!l) return 'Rien à annuler.'; S = JSON.parse(l.s); S.log.push({ d: S.day, m: S.players[p].name + ' annule sa dernière action.' }); return null; }
@@ -235,11 +238,27 @@
     const err = applyAct(me, a); if (err) flash(err); push();
   }
   function push() {
-    foeBonus();
-    if (mode === 'host' && net && S.players[1]) { const uq = {}; for (const k in DB) if (DB[k].u) uq[k] = DB[k]; net.send({ type: 'state', v: E.view(S, 1), uq, art: ART }); }
-    V = E.view(S, me); render();
-    if (mode === 'ai') aiTick();
+    foeBonus(); const fr = FR; FR = [];
+    const mk = q => fr.map(f => { const s = JSON.parse(f.s); s.choices = []; const v = E.view(s, q); v.log = v.log.slice(-80); return { l: f.l, x: f.x, v }; });
+    if (mode === 'host' && net && S.players[1]) { const uq = {}; for (const k in DB) if (DB[k].u) uq[k] = DB[k]; net.send({ type: 'state', v: E.view(S, 1), uq, art: ART, seq: mk(1) }); }
+    present(mk(me), E.view(S, me));
   }
+  // Montre les étapes l'une après l'autre (carte posée → effets ; Crépuscule → Nuit → Matin), puis l'état final. Un clic n'importe où passe à la suite.
+  let SEQ = null;
+  const sigV = v => JSON.stringify([v.players.map(X => X && [X.hand, X.reserve, X.lm, X.discard.length, X.exp, X.pos, X.mana.length, X.asc]), Object.values(v.cards).map(c => [c.boost, c.ex, c.fleeting, c.anchored, c.asleep, c.completed, c.ctr])]);
+  const STEPMS = { play: 620, dusk: 1500, night: 1150, morning: 500 };
+  function present(frames, fin) {
+    if (SEQ) { clearTimeout(SEQ.t); SEQ = null; }
+    const L = !SPD || document.hidden || !fin || !Array.isArray(frames) ? [] : frames.filter(f => f && f.v);
+    // une étape qui ne montre rien de nouveau par rapport à la suivante est sautée (sauf le Crépuscule et la Nuit)
+    const K = L.filter((f, i) => { if (f.l === 'dusk' || f.l === 'night') return true; if (f.l === 'morning') return false; const n = L[i + 1] ? L[i + 1].v : fin; return sigV(f.v) !== sigV(n); });
+    const end = () => { SEQ = null; document.body.removeAttribute('data-seq'); V = fin; render(); if (mode === 'ai') aiTick(); };
+    if (!K.length) { end(); return; }
+    clearTimeout(aiT); SEQ = { end };
+    const go = i => { if (!K[i]) { end(); return; } V = K[i].v; SEQ.l = K[i].l; SEQ.x = K[i].x; document.body.dataset.seq = K[i].l; render(); SEQ.t = setTimeout(() => go(i + 1), STEPMS[K[i].l] * AS()); };
+    go(0);
+  }
+  function skipSeq() { if (!SEQ) return false; clearTimeout(SEQ.t); SEQ.end(); return true; }
   let aiT = null;
   // Vitesse du jeu : ×1, ×1.5, ×2 ou 0 = sans animation (les effets d'ambiance, eux, ne changent pas)
   let SPD = +(localStorage.getItem('alt-bi-speed') || 1) || 0;
@@ -249,12 +268,20 @@
   document.addEventListener('DOMContentLoaded', applySpd); setTimeout(applySpd, 0);
   function aiTick() {
     clearTimeout(aiT); if (!window.AlteredAI || mode !== 'ai') return;
-    const a = AlteredAI.next(S, 1, DB); if (!a) return;
-    aiT = setTimeout(() => { if (mode !== 'ai') return; const b = AlteredAI.next(S, 1, DB); if (!b) return; const err = applyAct(1, b); if (err) { console.warn('IA', err, b); if (b.type === 'play') applyAct(1, { type: 'pass' }); } push(); }, SPD ? Math.round((a.type === 'play' ? 1400 : 750) * AS()) : (a.type === 'play' ? 120 : 60));
+    if (!(S.choices.length ? S.choices[0].p === 1 : S.step === 'AFTERNOON' ? S.turn === 1 : S.winner == null)) return;
+    // Il réfléchit après l'arrivée des cartes (l'animation n'est jamais coupée), puis joue au même rythme qu'avant
+    const t0 = Date.now(), w = SPD ? 520 * AS() : 40;
+    aiT = setTimeout(() => { if (mode !== 'ai') return; const b = AlteredAI.next(S, 1, DB); if (!b) return;
+      aiT = setTimeout(() => { if (mode !== 'ai') return; const err = applyAct(1, b); if (err) { console.warn('IA', err, b); if (b.type === 'play') applyAct(1, { type: 'pass' }); } push(); }, Math.max(0, (SPD ? Math.round((b.type === 'play' ? 1400 : 750) * AS()) : 60) - (Date.now() - t0))); }, w);
   }
-  function showGame() { $('lobby').classList.add('hidden'); $('game').classList.remove('hidden'); if (!V && S) V = E.view(S, me); render(); }
+  function showGame(quiet) { $('lobby').classList.add('hidden'); $('game').classList.remove('hidden'); if (!V && S) V = E.view(S, me); if (!quiet) render(); preload(); }
+  // Images des decks chargées d'avance : une carte piochée ou posée s'affiche tout de suite
+  let PREL = null;
+  function preload() { if (PREL || !V) return; PREL = 1; const refs = new Set(); for (const d of mode === 'ai' || mode === 'solo' ? decksUsed : [decksUsed[me]]) if (d) { refs.add(d.hero); Object.keys(d.cards || {}).forEach(r => refs.add(r)); }
+    const L = [...refs].filter(r => DB[r]).map(r => IMG(DB[r].u ? uqBase(AltUniques.familyOf(r), DB[r].f, DB) : r)).concat(['img/ui/scan/cardback.webp']); let i = 0; const nx = () => { const u = L[i++]; if (!u) { setTimeout(() => PREL = null, 1000); return; } const m = new Image(); m.onload = m.onerror = nx; m.src = u; }; for (let k = 0; k < 4; k++) nx(); }
   function setConn(t) { $('conn').textContent = t; }
-  let flashT; function flash(m) { const p = $('prompt'); p.classList.remove('hidden'); p.innerHTML = '<span class="err">' + esc(m) + '</span>'; clearTimeout(flashT); flashT = setTimeout(render, 2500); }
+  // Petit message au-dessus de la zone de jeu (« Pas assez de mana »…)
+  let flashT; function flash(m) { let t = $('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); } t.textContent = m; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(flashT); flashT = setTimeout(() => t.classList.remove('on'), 2600); }
 
   // ---------- Rendu ----------
   let TOKENS = [];
@@ -265,7 +292,7 @@
   const LMREF = { aerolith: 'ALT_CYCLONE_B_NE_03_C', manaseed: 'ALT_DUSTER_B_NE_04_C' };
   const tokRef = n => { const k = String(n).toLowerCase(); if (LMREF[k]) return LMREF[k]; const t = TOKENS.find(x => x.en.toLowerCase() === k); return t && t.r; };
   function img(c) {
-    if (c.tok) { const r = tokRef(c.tok.n); if (r) return '<img loading="lazy" draggable="false" alt="' + esc(tokName(c.tok.n)) + '" src="img/tok/' + r + '_' + LANG + '.webp">' + (c.tok.p ? '<span class="tokst">' + c.tok.p.join('/') + '</span>' : ''); }
+    if (c.tok) { const r = tokRef(c.tok.n); if (r) return '<img draggable="false" alt="' + esc(tokName(c.tok.n)) + '" src="img/tok/' + r + '_' + LANG + '.webp">' + (c.tok.p ? '<span class="tokst">' + c.tok.p.join('/') + '</span>' : ''); }
     return imgOld(c);
   }
   function uqOverlay(c){if(!c||!c.u)return'';const n=v=>String(v??'').replace(/#/g,'').replace(/[<>&"']/g,'');const p=c.p||[];
@@ -279,7 +306,7 @@
  const panel=(tx||ec||gold)?'<span class="uqt"><span class="uqm">'+F(tx)+gold+'</span>'+(ec?'<span class="uqs">'+F(ec)+'</span>':'')+'</span>':'';
  return '<span class="uqo">'+art+'<span class="ub"></span><span class="ue"></span><span class="uc uc1">'+n(c.c)+'</span><span class="uc uc2">'+n(c.rc)+'</span><span class="us s0">'+n(p[0])+'</span><span class="us s1">'+n(p[1])+'</span><span class="us s2">'+n(p[2])+'</span>'+panel+(panel?'':legacy)+'<span class="uf"></span></span>'}
   function uqBase(fam,f,MAP){const r1=fam+'_R1',r2=fam+'_R2';if(MAP[r2]&&MAP[r2].f===f)return r2;if(MAP[r1])return r1;return fam+'_C'}
-    function imgOld(c) { return c.tok ? '<div class="tok"><b>' + esc(tokName(c.tok.n)) + '</b><span>' + c.tok.p.join(' / ') + '</span><span class="note">jeton</span></div>' : ((DB[c.ref] && DB[c.ref].u) ? '<span class="uqw"><img loading="lazy" draggable="false" alt="' + esc(NM(DB[c.ref])) + '" src="img/' + LANG + '/' + encodeURIComponent(uqBase(AltUniques.familyOf(c.ref), DB[c.ref].f, DB)) + '.webp">' + uqOverlay(DB[c.ref]) + '</span><span class="uqtag">U</span>' : '<img loading="lazy" draggable="false" alt="' + esc(NM(DB[c.ref])) + '" src="' + IMG(c.ref) + '">'); }
+    function imgOld(c) { return c.tok ? '<div class="tok"><b>' + esc(tokName(c.tok.n)) + '</b><span>' + c.tok.p.join(' / ') + '</span><span class="note">jeton</span></div>' : ((DB[c.ref] && DB[c.ref].u) ? '<span class="uqw"><img draggable="false" alt="' + esc(NM(DB[c.ref])) + '" src="img/' + LANG + '/' + encodeURIComponent(uqBase(AltUniques.familyOf(c.ref), DB[c.ref].f, DB)) + '.webp">' + uqOverlay(DB[c.ref]) + '</span><span class="uqtag">U</span>' : '<img draggable="false" alt="' + esc(NM(DB[c.ref])) + '" src="' + IMG(c.ref) + '">'); }
   const CH = () => V && V.choices && V.choices[0];
   function isTarget(id) {
     const ch = CH(); if (!ch || ch.p !== me) return false;
@@ -329,9 +356,10 @@
     const st = []; if (c.fleeting) st.push(['<img src="img/ui/scan/s_fleeting.svg" alt="">', 'Fugace']); if (c.anchored) st.push(['<img src="img/ui/scan/s_anchored.svg" alt="">', 'Ancré']); if (c.asleep) st.push(['<img src="img/ui/scan/s_asleep.svg" alt="">', 'Endormi']); if (c.completed) st.push(['🏅', 'Accomplie']);
     const k = pick.has(id), tossed = keep.R.has(id) || keep.L.has(id);
     const P = V.players[me]; const drag = P && c.owner === me && (P.hand.includes(id) || P.reserve.includes(id));
-    return '<div class="c' + (c.ex ? ' ex' : '') + (sel === id || k ? ' sel' : '') + (tossed ? ' toss' : '') + (isTarget(id) ? ' tgt' : '') + (GLOW.has(id) ? ' trig' : '') + '" data-id="' + esc(id) + '"' + (drag ? ' draggable="true"' : '') + '>' + img(c) + stats + (st.length ? '<div class="st">' + st.map(x => '<i title="' + x[1] + '">' + x[0] + '</i>').join('') + '</div>' : '') + (b.length ? '<div class="bd">' + b.map(x => '<b' + (/^\+/.test(x) ? ' class="bst"' : '') + '>' + esc(x) + '</b>').join('') + '</div>' : '') + '</div>';
+    const Z = locate(id);
+    return '<div class="c' + (c.ex ? ' ex' : '') + (sel === id || k ? ' sel' : '') + (tossed ? ' toss' : '') + (isTarget(id) ? ' tgt' : '') + (GLOW.has(id) ? ' trig' : '') + '" data-id="' + esc(id) + '" data-z="' + (Z ? Z.z + Z.p + (Z.e || '') : '') + '"' + (drag ? ' draggable="true"' : '') + '>' + img(c) + stats + (st.length ? '<div class="st">' + st.map(x => '<i title="' + x[1] + '">' + x[0] + '</i>').join('') + '</div>' : '') + (b.length ? '<div class="bd">' + b.map(x => '<b' + (/^\+/.test(x) ? ' class="bst"' : '') + '>' + esc(x) + '</b>').join('') + '</div>' : '') + '</div>';
   }
-  const cardsEl = ids => ids.map(cardEl).join('') || '<span class="note empty">—</span>';
+  const cardsEl = ids => ids.map(cardEl).join('');
   const PH = { SETUP_MANA: 'Mise en place', MORNING: 'Matin', EXPAND: 'Matin', NOON: 'Midi', AFTERNOON: 'Après-midi', DUSK: 'Crépuscule', NIGHT: 'Nuit', CLEANUP: 'Nuit', END: 'Fin de partie' };
   function manaIcon(X, mine) {
     const r = X.mana.filter(m => !m.ex).length;
@@ -363,12 +391,15 @@
       const t = E.totals(V, p, e, DB), ot = V.players[o] ? E.totals(V, o, e, DB) : { F: 0, M: 0, W: 0 };
       const reg = V.adv[X.pos[e]]; const terr = reg ? reg.terr : [];
       const asc = X.asc && X.asc[e];
-      const winT = V.tie ? [] : terr.filter(k => (t[k] > ot[k] || (asc && t[k] === ot[k])) && t[k] > 0);
+      // Pendant le Crépuscule on montre les terrains qui viennent de faire avancer l'expédition (elle est déjà dans sa nouvelle région)
+      const dusk = SEQ && SEQ.l === 'dusk' && SEQ.x ? SEQ.x.moves || {} : null;
+      const winT = V.tie ? [] : dusk ? dusk[p + e] || [] : terr.filter(k => (t[k] > ot[k] || (asc && t[k] === ot[k])) && t[k] > 0);
       const blocked = X.exp[e].some(id => { const c = card(id); return c && !c.tok && !c.asleep && E.kw(DB[c.ref]).defender; });
       const will = winT.length && !blocked;
-      const tot = totPills(t, terr, winT);
+      const tot = totPills(t, dusk ? winT : terr, winT);
       const badge = V.tie ? '' : (winT.length && blocked ? '<span class="nowill" title="Bloquée par un Défenseur">🛡</span>' : '');
-      return '<div class="zone exp e' + e + (mine ? ' mine' : '') + (will ? ' willz' : '') + '"' + (mine ? ' data-drop="' + e + '"' : '') + '><h3 class="xh"><span class="xstats"><span class="tot" id="tot-' + p + e + '">' + tot + '</span>' + badge + (asc ? '<span class="asc" title="Expédition élevée">⇑</span>' : '') + '</span><span class="xname">' + (e === 'H' ? 'Héros' : 'Compagnon') + '</span><span class="xarr"><button class="mini" data-pos="' + p + ',' + e + ',' + (e === 'C' ? 1 : -1) + '" title="' + (e === 'C' ? 'Avancer' : 'Reculer') + ' l’expédition">◀</button><button class="mini" data-pos="' + p + ',' + e + ',' + (e === 'C' ? -1 : 1) + '" title="' + (e === 'C' ? 'Reculer' : 'Avancer') + ' l’expédition">▶</button></span></h3><div class="cards">' + cardsEl(X.exp[e]) + '</div></div>';
+      const adv2 = dusk && dusk[p + e];
+      return '<div class="zone exp e' + e + (mine ? ' mine' : '') + (will ? ' willz' : '') + (adv2 ? ' goes' : '') + '"' + (mine ? ' data-drop="' + e + '"' : '') + '><h3 class="xh"><span class="xstats"><span class="tot" id="tot-' + p + e + '">' + tot + '</span>' + badge + (asc ? '<span class="asc" title="Expédition élevée">⇑</span>' : '') + '</span><span class="xname">' + (e === 'H' ? 'Héros' : 'Compagnon') + '</span><span class="xarr"><button class="mini" data-pos="' + p + ',' + e + ',' + (e === 'C' ? 1 : -1) + '" title="' + (e === 'C' ? 'Avancer' : 'Reculer') + ' l’expédition">◀</button><button class="mini" data-pos="' + p + ',' + e + ',' + (e === 'C' ? -1 : 1) + '" title="' + (e === 'C' ? 'Reculer' : 'Avancer') + ' l’expédition">▶</button></span></h3><div class="cards">' + cardsEl(X.exp[e]) + '</div></div>';
     };
     const hn = '<span class="hname" style="--fc:' + (FC[(DB[(card(X.hero) || {}).ref] || {}).f] || 'inherit') + '">' + esc(X.name) + '</span>';
     return zone('H') + '<div class="herocol' + (mine ? ' mine' : '') + '">' + (mine ? hn : '') + '<div class="herowrap">' + (X.hero ? cardEl(X.hero) : '') + '<span class="pass' + (V.passed && V.passed[p] ? ' done' : '') + '" title="' + (V.passed && V.passed[p] ? 'A passé : ne joue plus de cartes aujourd’hui' : 'Peut encore jouer des cartes') + '"><img class="pf" src="img/ui/scan/pass_blue.webp" alt=""><img class="pb" src="img/ui/scan/pass_gold.webp" alt=""></span>' + '</div>' + (mine ? '' : hn + '<span class="ofan2">' + backs(X.handCount || 0, 'fback') + '</span>') + '</div>' + zone('C');
@@ -377,8 +408,8 @@
   const backs = (n, cls) => { n = Math.min(n, 12); return Array.from({ length: n }, (x, i) => '<i class="' + cls + '" style="transform:rotate(' + ((i - (n - 1) / 2) * 6) + 'deg)"></i>').join(''); };
   function strip(X, p) {
     const top = X.discard[X.discard.length - 1];
-    const res = '<div class="sres"><span class="lbl">Réserve<span class="mx"> (max ' + X.rl + ')</span></span><div class="cards rz">' + (X.reserve.length ? cardsEl(X.reserve) : '') + slots(X.rl - X.reserve.length) + '</div></div>';
-    const lm = '<div class="slm"><span class="lbl">Repères<span class="mx"> (max ' + X.ll + ')</span></span><div class="cards rz">' + (X.lm.length ? cardsEl(X.lm) : '') + slots(X.ll - X.lm.length) + '</div></div>';
+    const res = '<div class="sres" title="Réserve (max ' + X.rl + ')"><span class="lbl">Réserve</span><div class="cards rz">' + (X.reserve.length ? cardsEl(X.reserve) : '') + slots(X.rl - X.reserve.length) + '</div></div>';
+    const lm = '<div class="slm" title="Repères (max ' + X.ll + ')"><span class="lbl">Repères</span><div class="cards rz">' + (X.lm.length ? cardsEl(X.lm) : '') + slots(X.ll - X.lm.length) + '</div></div>';
     const disc = '<div class="discz" data-disc="' + p + '" title="Voir la défausse"><span class="lbl">Défausse</span><span class="dico">🗑 ' + X.discard.length + '</span><div class="cards rz dpile">' + (top ? cardEl(top) : '<i class="slot"></i>') + '<b class="dcount">' + X.discard.length + '</b></div></div>';
     const deck = '<div class="deckz"><span class="lbl">Deck</span><span class="dchip" title="Cartes restantes dans le deck"><i></i>' + (X.deckCount || 0) + '</span><div class="deckpile" title="Cartes restantes dans le deck"><b>' + (X.deckCount || 0) + '</b></div></div>';
     const mid = p !== me ? '<div class="ofan" title="Cartes en main de l’adversaire : ' + (X.handCount || 0) + '">' + backs(X.handCount || 0, 'fback') + '</div>' : '<div></div>';
@@ -389,7 +420,7 @@
   const PAW = '<svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="11" fill="currentColor"/><g fill="#fff"><ellipse cx="12" cy="15.5" rx="4" ry="3.2"/><circle cx="7" cy="10.5" r="1.8"/><circle cx="10.2" cy="7.5" r="1.8"/><circle cx="13.8" cy="7.5" r="1.8"/><circle cx="17" cy="10.5" r="1.8"/></g></svg>';
   const MK_SCAN = { YZ: 1, MU: 1, OR: 1, AX: 1, BR: 1, LY: 1 };
   function marker(p, e) { const X = V.players[p]; const f = (DB[(card(X.hero) || {}).ref] || {}).f;
-    if (MK_SCAN[f]) return '<span class="mk3 ' + (p === me ? 'me' : 'opp') + '" title="' + esc(X.name) + ' — expédition ' + (e === 'H' ? 'Héros' : 'Compagnon') + '"><img src="img/ui/scan/m_' + e + '_' + f + '.webp" alt=""' + (e === 'H' ? ' class="mir"' : '') + '><i>' + (p === me ? 'moi' : 'adv') + '</i></span>';
+    if (MK_SCAN[f]) return '<span class="mk3 ' + (p === me ? 'me' : 'opp') + '" data-k="mk' + p + e + '" title="' + esc(X.name) + ' — expédition ' + (e === 'H' ? 'Héros' : 'Compagnon') + '"><img src="img/ui/scan/m_' + e + '_' + f + '.webp" alt=""' + (e === 'H' ? ' class="mir"' : '') + '><i>' + (p === me ? 'moi' : 'adv') + '</i></span>';
     return '<span class="mk2 ' + (p === me ? 'me' : 'opp') + '" style="color:' + (p === me ? '#22c3d6' : '#e0413a') + '" title="' + esc(X.name) + ' — expédition ' + (e === 'H' ? 'Héros' : 'Compagnon') + '">' + (e === 'H' ? SH : PAW) + '<i>' + (p === me ? 'moi' : 'adv') + '</i></span>'; }
   function arena() {
     const sum = p => { const a = E.totals(V, p, 'H', DB), b = E.totals(V, p, 'C', DB); return { F: a.F + b.F, M: a.M + b.M, W: a.W + b.W }; };
@@ -416,8 +447,14 @@
       [1, 3, 5].map(tcard).join('') +
       '<div class="tcard start"><div class="tcimg" style="background-image:url(img/ui/scan/card_start_C.webp)"></div>' + zone(7, 'S Sc') + '</div>';
   }
+  // En français, mes propres lignes sont à la deuxième personne (« Tu joues… » et pas « Toi joue… »)
+  const TUV = { joue: 'joues', passe: 'passes', pioche: 'pioches', met: 'mets', 'crée': 'crées', commence: 'commences', rejoint: 'rejoins', fait: 'fais', 'défausse': 'défausses', active: 'actives', annule: 'annules', choisit: 'choisis', refuse: 'refuses', lance: 'lances', 'déplace': 'déplaces', paie: 'paies', gagne: 'gagnes', 'mélange': 'mélanges', 'remélange': 'remélanges', 'épuise': 'épuises', redresse: 'redresses', 'révèle': 'révèles', remporte: 'remportes', devient: 'deviens', prend: 'prends', sacrifie: 'sacrifies', reprend: 'reprends', montre: 'montres' };
+  function toi(m) { const n = V.players[me] && V.players[me].name; if (!n || LANG === 'en') return m; const E1 = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    m = m.replace(new RegExp('^(\\s*→\\s*|🎲\\s*|[^:]{0,24}: )?' + E1 + ' (ne |se |s’)?([a-zà-ÿ]+)'), (x, a, b, v) => { const w = TUV[v] || (b && v === 'choisit' ? 'choisis' : null) || (v === 'ravitaille' ? 'ravitailles' : null); return w ? (a || '') + (a && !/^\s*→|🎲/.test(a) ? 'tu ' : 'Tu ') + (b ? (b === 'ne ' ? 'ne ' : b === 's’' ? 't’' : 'te ') : '') + w : x; });
+    m = m.replace(new RegExp('l’expédition (Héros|Compagnon) de ' + E1 + '(?= )', 'g'), 'ton expédition $1').replace(new RegExp(' (de|chez|à) ' + E1 + '(?=[ .,)]|$)', 'g'), (x, a) => a === 'de' ? ' (toi)' : ' ' + a + ' toi');
+    return m.replace(new RegExp(' (sa|son|ses) (main|deck|réserve|défausse|dernière|repères|tour|après-midi|mana)', 'g'), (x, a, b) => /^(\s*→\s*|🎲\s*)?Tu |: tu /.test(m) ? ' ' + ({ sa: 'ta', son: 'ton', ses: 'tes' })[a] + ' ' + b : x); }
   function logLine(m) {
-    let cls = 'lg';
+    let cls = 'lg'; const mine0 = V.players[me] && m.indexOf(V.players[me].name) === 0; m = toi(m); if (LANG !== 'en') for (const t of TOKENS) if (m.includes(t.en)) m = m.split(t.en).join(t.fr);
     if (/^Jour \d+/.test(m)) cls += ' day';
     else if (/^(Matin|Midi|Après-midi|Crépuscule|Nuit|Arène|Fin de partie|🏆)/.test(m)) cls += ' phase';
     else if (/^\s*→/.test(m)) cls += ' fx';
@@ -426,8 +463,10 @@
     const names = V.players.map((X, p) => X ? [esc(X.name), p] : null).filter(Boolean).sort((a, b) => b[0].length - a[0].length);
     const ph = []; names.forEach(([n, p], i) => { if (!n) return; t = t.split(n).join('\u0000' + i + '\u0000'); ph[i] = '<b class="' + (p === me ? 'who-me' : 'who-op') + '">' + n + '</b>'; });
     t = t.replace(/\u0000(\d+)\u0000/g, (x, i) => ph[+i]);
-    if (/^\s*→/.test(m)) t = t.replace(/^\s*→\s*/, '');
-    const mine = V.players[me] && m.indexOf(V.players[me].name) === 0, theirs = V.players[1 - me] && m.indexOf(V.players[1 - me].name) === 0;
+    if (/^\s*→/.test(m)) t = t.replace(/^\s*→\s*/, '').replace(/^(<b[^>]*>)?([a-zà-ÿ])/, (x, a, b) => (a || '') + b.toUpperCase());
+    t = t.replace(/(\d+) (carte|boost|compteur|mana|terrain)\(s\)/g, (x, n, w) => n + ' ' + w + (+n > 1 && w !== 'mana' ? 's' : '')).replace(/\bredressé\(s\)/g, 'redressé');
+    if (LANG !== 'en') t = t.replace(/^(\s*→\s*|🎲\s*)?(Tu)(?= )/, '$1<b class="who-me">$2</b>');
+    const mine = mine0, theirs = V.players[1 - me] && m.indexOf(V.players[1 - me].name) === 0;
     if (cls === 'lg') cls += mine ? ' me' : theirs ? ' op' : '';
     return '<div class="' + cls + '">' + t + '</div>';
   }
@@ -457,21 +496,48 @@
       tbl('Par deck', by('deck').map(([k, v]) => row(k, v[0], v[1])).join('')) +
       '<h3 class="sth">Dernières parties</h3>' + g.slice(-8).reverse().map(x => '<div class="stlast ' + (x.win ? 'w' : 'l') + '">' + (x.win ? 'Victoire' : 'Défaite') + ' · ' + esc(x.heroMe) + ' contre ' + esc(x.heroVs) + ' (' + esc(x.opp) + ') · jour ' + x.days + '</div>').join('');
   }
-  let PRE = null;
-  function preSnap() { if (!SPD) { PRE = null; return; } const m = {}; document.querySelectorAll('#hand .c[data-id], #game .main .c[data-id]').forEach(e => { const r = e.getBoundingClientRect(); if (r.width) m[e.dataset.id] = { r, el: e.cloneNode(true) }; });
-    const of = document.querySelector('.herocol:not(.mine) .ofan2'); PRE = { m, of: of ? of.getBoundingClientRect() : null }; }
+  // ---------- Glissements : d'où vient une carte qui apparaît, où part une carte qui disparaît ----------
+  const FX = window.AltFx, FXS = '#game .main .c[data-id], #hand .c[data-id], #adv .mk3[data-k]';
+  let DROP = null, PREZ = {};    // DROP : endroit où une carte vient d'être lâchée ; PREZ : zones avant ce rendu
+  const vis = (...L) => { for (const s of L) for (const e of document.querySelectorAll(s)) { const r = e.getBoundingClientRect(); if (r.width > 4 && getComputedStyle(e).visibility !== 'hidden') return r; } return null; };
+  const spot = (r, back) => r && { x: r.left + r.width / 2, y: r.top + r.height / 2, w: Math.max(22, Math.min(r.width, r.height / 1.3944)), back };
+  const deckAt = q => { const b = q === me ? '#myStrip' : '#oppStrip'; return spot(vis(b + ' .deckpile', b + ' .dchip'), true); };
+  const discAt = q => { const b = q === me ? '#myStrip' : '#oppStrip'; return spot(vis(b + ' .dpile', b + ' .dico')); };
+  const oppHandAt = () => spot(vis('.ofan', '.ofan2'), true);
+  const zones = () => { const m = {}; for (const id in V.cards) { const L = locate(id); if (L) m[id] = L.z + L.p + (L.e || ''); } V.players.forEach((X, p) => X && X.mana.forEach(o => { if (o && o.id != null && !m[o.id]) m[o.id] = 'mana' + p; })); return m; };
+  function flights(before) {
+    const now = zones(), old = PREZ; PREZ = now; if (!SPD || !Object.keys(old).length) { FX.stop(); return; }
+    FX.run(FXS, before, { ms: 520 * AS(),
+      from(id, el) { if (el.dataset.k) return null; const z = now[id] || '', o = old[id], c = V.cards[id]; if (!z || o === z) return null; const q = c.owner;
+        if (c.tok) return { pop: 1 }; if (z.startsWith('hero')) return null;
+        if (z.startsWith('hand')) return o ? null : deckAt(q);
+        if (z.startsWith('reserve') || z.startsWith('discard')) return o ? null : (q !== me && z.startsWith('discard') ? oppHandAt() : deckAt(q));
+        return q === me ? deckAt(q) : oppHandAt() || deckAt(q); },
+      to(id, a) { if (id.startsWith('mk')) return null; const z = now[id], o = old[id]; if (z === o) return null; const q = +(String(o || '').match(/\d/) || [me])[0];
+        if (!z) return /^[ct]/.test(id) && a.el.querySelector('.tokst') ? { x: a.x, y: a.y + 10, w: a.w * .55 } : (q !== me ? oppHandAt() : null);
+        if (z.startsWith('discard')) return discAt(+z.slice(7)); if (z.startsWith('deck')) return deckAt(q); return null; } });
+  }
+  // Rangées de cartes : elles se chevauchent quand il y en a trop, au lieu de passer à la ligne ou de déborder
+  function fitRows() {
+    const L = [...document.querySelectorAll('#game .zone.exp>.cards, #game .cards.rz:not(.dpile), #hand')].map(r => { const cs = getComputedStyle(r); return { r, n: r.children.length, w: r.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), c: r.children[0] ? r.children[0].offsetWidth : 0 }; });
+    for (const { r, n, w, c } of L) { if (n < 2 || !c) { r.style.removeProperty('--g'); r.classList.remove('tight'); continue; }
+      const g = Math.min(r.id === 'hand' ? 7 : 5, (w - n * c) / (n - 1)), k = Math.max(g, -(c - (r.id === 'hand' ? 36 : 20))); r.style.setProperty('--g', k.toFixed(1) + 'px'); r.classList.toggle('tight', g < -6); r.classList.toggle('over', g < k - .5); }
+    // Téléphone : la languette « Outils et journal » se place au bout de ma ligne de Réserve, sans rien couvrir
+    if (MOB()) { const s = document.querySelector('#myStrip .strip2'); if (s) { const b = s.getBoundingClientRect(); document.documentElement.style.setProperty('--tabY', Math.round(b.top + b.height / 2) + 'px'); } }
+  }
+  let fitT; window.addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(() => { if (V && !$('game').classList.contains('hidden')) fitRows(); }, 60); });
   // Carte posée en mana : elle file vers la boule de mana de son joueur
-  function manaFly(id, p, d) { if (!SPD || !PRE) return; const box = document.querySelector(p === me ? '.manabox.mine .manaico' : '.manabox:not(.mine) .manaico'); if (!box) return; const t = box.getBoundingClientRect(); if (!t.width) return;
-    const src = PRE.m[id]; let r, g;
-    if (src) { r = src.r; g = src.el; g.classList.remove('sel', 'drawn', 'landed'); }
-    else if (p !== me && PRE.of) { r = { left: PRE.of.left + PRE.of.width / 2 - 30, top: PRE.of.top, width: 60, height: 84 }; g = document.createElement('div'); g.className = 'mflyb'; }
+  function manaFly(id, p, d, before) { if (!SPD) return; const box = document.querySelector(p === me ? '.manabox.mine .manaico' : '.manabox:not(.mine) .manaico'); if (!box) return; const t = box.getBoundingClientRect(); if (!t.width) return;
+    const src = before && before.get(id), oh = !src && p !== me ? oppHandAt() : null; let r, g;
+    if (src) { r = { left: src.x - src.w / 2, top: src.y - src.w * .697, width: src.w, height: src.w * 1.3944 }; g = src.el.cloneNode(true); g.classList.remove('sel', 'can'); g.style.visibility = ''; g.removeAttribute('data-id'); }
+    else if (oh) { r = { left: oh.x - 30, top: oh.y - 42, width: 60, height: 84 }; g = document.createElement('div'); g.className = 'mflyb'; }
     else return;
     const w = document.createElement('div'); w.className = 'mfly'; w.style.cssText = 'left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px'; w.appendChild(g); document.body.appendChild(w);
     const dx = t.left + t.width / 2 - (r.left + r.width / 2), dy = t.top + t.height / 2 - (r.top + r.height / 2), ms = 650 * AS();
     const an = w.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(' + dx * .55 + 'px,' + (dy * .55 - 30) + 'px) rotate(-12deg) scale(.7)', opacity: 1, offset: .55 }, { transform: 'translate(' + dx + 'px,' + dy + 'px) rotate(-25deg) scale(.18)', opacity: .15 }], { duration: ms, delay: d * 120 * AS(), easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'both' });
     an.onfinish = () => { w.remove(); box.classList.remove('mgain'); void box.offsetWidth; box.classList.add('mgain'); }; }
   function render() {
-    if (!V) return; preSnap(); { const q = $('rgQuit'); if (q) q.hidden = !ROGUE; }
+    if (!V) return; clearPreview(); const before = FX.snap(FXS); if (DROP && before.has(DROP.id)) Object.assign(before.get(DROP.id), DROP); DROP = null; { const q = $('rgQuit'); if (q) q.hidden = !ROGUE; }
     const _sy = window.scrollY, _mn = document.querySelector('#game .main'), _mt = _mn ? _mn.scrollTop : 0;
     if (V.step !== lastStep) { pick = new Set(); lastStep = V.step; }
     computeGlow();
@@ -479,39 +545,41 @@
     const MOOD = { SETUP_MANA: 'morning', MORNING: 'morning', EXPAND: 'morning', NOON: 'noon', AFTERNOON: 'afternoon', DUSK: 'dusk', NIGHT: 'night', CLEANUP: 'night', END: 'night' };
     const ICO = { morning: '🌅', noon: '☀️', afternoon: '🌤️', dusk: '🌇', night: '🌙' };
     const md = MOOD[V.step] || 'noon'; if (document.body.dataset.mood !== md) document.body.dataset.mood = md;
-    $('phase').innerHTML = '<span class="mood-ico">' + ICO[md] + '</span>Jour ' + V.day + ' · ' + (PH[V.step] || V.step) + (V.tie ? ' · Arène' : '');
-    $('turnInfo').textContent = !O ? 'En attente du deuxième joueur…' : 'Premier joueur : ' + V.players[V.first].name + (V.step === 'AFTERNOON' ? ' · au tour de ' + V.players[V.turn].name : '');
+    FX.patch($('phase'), '<span class="mood-ico">' + ICO[md] + '</span>Jour ' + V.day + ' · ' + (PH[V.step] || V.step) + (V.tie ? ' · Arène' : ''));
+    { const nm = q => q === me ? (LANG === 'en' ? 'you' : 'toi') : V.players[q].name;
+      $('turnInfo').textContent = !O ? 'En attente du deuxième joueur…' : (LANG === 'en' ? 'First player: ' : 'Premier joueur : ') + nm(V.first) + (V.step === 'AFTERNOON' && !MOB() ? (LANG === 'en' ? (V.turn === me ? ' · your turn' : ' · ' + nm(V.turn) + '’s turn') : (V.turn === me ? ' · à toi de jouer' : ' · au tour de ' + nm(V.turn))) : ''); }
+    const put = (id, h) => FX.patch($(id), h);
     $('oppInfo').innerHTML = O ? '<b style="color:' + (FC[(DB[(card(O.hero) || {}).ref] || {}).f] || 'inherit') + '">' + esc(O.name) + '</b> · main ' + (O.handCount || 0) + ' · deck ' + (O.deckCount || 0) + ' · défausse ' + O.discard.length : 'En attente de l’adversaire…';
-    $('oppMana').innerHTML = O ? manaIcon(O, false) : '';
-    $('oppStrip').innerHTML = O ? strip(O, 1 - me) : '';
-    $('oppExps').innerHTML = O ? expRow(1 - me) : '';
-    $('adv').innerHTML = track();
-    $('myExps').innerHTML = P ? expRow(me) : '';
-    $('myStrip').innerHTML = P ? strip(P, me) : '';
+    put('oppMana', O ? manaIcon(O, false) : '');
+    put('oppStrip', O ? strip(O, 1 - me) : '');
+    put('oppExps', O ? expRow(1 - me) : '');
+    put('adv', track());
+    put('myExps', P ? expRow(me) : '');
+    put('myStrip', P ? strip(P, me) : '');
     { // Téléphone : bascule auto sur la réserve quand on doit y choisir des cartes
-      const need = P && MOB() && ((V.step === 'CLEANUP' && !V.ready[me] && P.reserve.length > P.rl) || (CH() && CH().p === me && P.reserve.some(id => isTarget(id)) && !P.hand.some(id => isTarget(id))));
+      const need = P && MOB() && ((V.step === 'CLEANUP' && !V.ready[me] && P.reserve.length > P.rl) || (CH() && CH().p === me && ['myres', 'reschar'].includes(CH().kind) && P.reserve.some(id => isTarget(id)) && !(V.players[1 - me] || { reserve: [] }).reserve.some(id => isTarget(id))));
       const key = need ? V.day + V.step + (CH() ? JSON.stringify(CH()).length : '') : null;
       if (need && key !== AUTOK) { HV = 'R'; AUTOK = key; } else if (!need && AUTOK) { HV = 'H'; AUTOK = null; }
     }
     if (HV === 'R' && !(P && P.reserve.length)) HV = 'H';
     $('myInfo').innerHTML = P && MOB() && (P.reserve.length || HV === 'R') ? '<button id="rsvTog" class="' + (HV === 'R' ? 'on' : '') + '" title="Basculer entre ta main et ta réserve">' + (HV === 'R' ? '✋ Main ' + P.hand.length : '<span class="rmini">' + P.reserve.slice(0, 3).map(() => '<i></i>').join('') + '</span>Rés. ' + P.reserve.length) + '</button>' : '';
-    $('myMana').innerHTML = P ? manaIcon(P, true) : '';
-    $('hand').innerHTML = P ? cardsEl(HV === 'R' && MOB() ? P.reserve : P.hand) : '';
+    put('myMana', P ? manaIcon(P, true) : '');
+    put('hand', P ? cardsEl(HV === 'R' && MOB() ? P.reserve : P.hand) : '');
     const RV = HV === 'R' && MOB(); $('hand').classList.toggle('rsv', RV); document.body.classList.toggle('rsvview', RV);
     { let mini = $('handMini'); if (!mini) { mini = document.createElement('button'); mini.id = 'handMini'; mini.type = 'button'; $('hand').parentNode.insertBefore(mini, $('prompt')); }
       mini.style.display = RV ? '' : 'none'; if (RV && P) mini.innerHTML = '<span class="hm">' + P.hand.slice(0, 5).map(id => { const c = card(id); return '<i style="background-image:url(' + IMG(c.ref) + ')"></i>'; }).join('') + '</span><b>✋ ' + P.hand.length + '</b>'; }
-    if (LASTHV !== HV) { if (LASTHV !== null && MOB()) document.querySelectorAll('#hand .c').forEach((el, i) => { el.style.animationDelay = (i * 60) + 'ms'; el.classList.add('swapin'); }); LASTHV = HV; }
-    $('log').innerHTML = V.log.slice().reverse().slice(0, 80).map(l => logLine(l.m)).join('');
+    LASTHV = HV;
+    put('log', V.log.slice().reverse().slice(0, 80).map(l => logLine(l.m)).join(''));
     const fm = P && (DB[(card(P.hero) || {}).ref] || {}).f, fo = O && (DB[(card(O.hero) || {}).ref] || {}).f;
-    document.body.style.background = 'var(--bg)';
-    const mainEl = document.querySelector('#game .main'); if (mainEl) mainEl.style.background = 'linear-gradient(to bottom,' + (fo ? FC[fo] + '30' : 'transparent') + ' 0%,' + (fo ? FC[fo] + '99' : 'transparent') + ' 26%,transparent 46%,transparent 54%,' + (fm ? FC[fm] + '99' : 'transparent') + ' 74%,' + (fm ? FC[fm] + '30' : 'transparent') + ' 100%),var(--bg)';
-    renderPrompt(P, O); renderSide();
+    { const G = $('game'), art = X => X && card(X.hero) ? 'url("' + IMG(card(X.hero).ref) + '")' : 'none', k = [fo, fm, art(O), art(P)].join('|');
+      if (G.__bg !== k) { G.__bg = k; document.body.style.background = 'var(--bg)'; G.style.setProperty('--fo', FC[fo] || '#444'); G.style.setProperty('--fm', FC[fm] || '#444'); G.style.setProperty('--ao', art(O)); G.style.setProperty('--am', art(P)); } }
+    renderPrompt(P, O); renderSide(); fitRows();
     { const P2 = V.players[me], my = V.step === 'AFTERNOON' && V.turn === me && P2 && !(V.passed && V.passed[me]) && !CH() && E.playCost;
       const av = my ? E.readyMana(P2) : 0;
       document.querySelectorAll('.c[data-id]').forEach(el => { const id = el.dataset.id; let ok = false;
         if (my && (P2.hand.includes(id) || P2.reserve.includes(id))) { const k = E.playCost(V, me, id, DB); ok = k != null && k <= av; }
         el.classList.toggle('can', ok); }); }
-    animate(); recordStats(); selPreview(); quickAct();
+    flights(before); animate(before); recordStats(); selPreview(); quickAct();
     if (window.scrollY !== _sy) window.scrollTo(0, _sy); if (_mn && _mn.scrollTop !== _mt) _mn.scrollTop = _mt;
   }
 
@@ -546,15 +614,15 @@
   { const b = document.querySelector('[data-tool="sfx"]'); if (b && !SFX.on) b.textContent = '🔇 Sons'; }
   // Petites animations non bloquantes : carte posée, boosts / statuts qui tombent sur la carte, dé lancé
   let SNAP = null, LOGN = 0, POSS = null, HANDN = null;
-  function animate() {
+  function animate(before) {
     const cur = {};
     for (const id in V.cards) { const c = V.cards[id], L = locate(id); if (!L) continue; cur[id] = { p: L.p, z: L.z, b: c.boost || 0, st: (c.fleeting ? 'f' : '') + (c.anchored ? 'a' : '') + (c.asleep ? 's' : '') + (c.completed ? 'c' : ''), ct: c.ctr ? Object.values(c.ctr).reduce((a, v) => a + v, 0) : 0 }; }
     V.players.forEach((X, p) => { if (X && X.mana) X.mana.forEach(m => { if (m && m.id != null && !cur[m.id]) cur[m.id] = { p, z: 'mana' }; }); });
-    let sCard = false, sTok = false, nDrawn = 0;
+    let sCard = false, sTok = false;
     if (SNAP) {
       document.querySelectorAll('#game .main .c[data-id]').forEach(el => {
-        const id = el.dataset.id, n = cur[id], o = SNAP[id]; if (n && el.closest('.hand')) { if (!o || o.z !== n.z) { el.style.animationDelay = Math.round(nDrawn++ * 150 * (SPD ? 1 / SPD : 0)) + 'ms'; el.classList.add('drawn'); } return; } if (!n) return;
-        if ((!o && (n.z === 'exp' || n.z === 'lm')) || (o && o.z !== n.z && ['exp', 'lm', 'reserve'].includes(n.z))) { el.classList.add('landed'); sCard = true; }
+        const id = el.dataset.id, n = cur[id], o = SNAP[id]; if (!n) return;
+        if ((!o && (n.z === 'exp' || n.z === 'lm')) || (o && o.z !== n.z && ['exp', 'lm', 'reserve'].includes(n.z))) sCard = true;
         if (o && n.b > o.b) { const b = el.querySelector('.bd b.bst'); if (b) { b.classList.add('drop'); sTok = true; } }
         if (o && n.ct > o.ct) { el.querySelectorAll('.bd b:not(.bst)').forEach(b => b.classList.add('drop')); sTok = true; }
         if (o && n.st !== o.st) { const T = { f: 'Fugace', a: 'Ancré', s: 'Endormi', c: 'Accomplie' }; [...n.st].filter(k => !o.st.includes(k)).forEach((k, i) => { const it = el.querySelector('.st i[title="' + T[k] + '"]'); if (it) { it.style.animationDelay = (i * 90) + 'ms'; it.classList.add('drop'); sTok = true; } }); }
@@ -566,8 +634,7 @@
     if (sCard) SFX.card(); else if (sDraw) SFX.draw();
     if (sTok) setTimeout(() => SFX.token(), 140);
     if (sMove) setTimeout(() => SFX.move(), 60);
-    document.querySelectorAll('#hand .c[data-id]').forEach(el => { const id = el.dataset.id, n = cur[id], o = SNAP && SNAP[id]; if (n && n.z === 'hand' && (!o || o.z !== 'hand')) { el.style.animationDelay = Math.round(nDrawn++ * 150 * (SPD ? 1 / SPD : 0)) + 'ms'; el.classList.add('drawn'); } });
-    if (SNAP) { let k = 0; for (const id in cur) { const n = cur[id], o = SNAP[id]; if (n.z === 'mana' && o && o.z !== 'mana') manaFly(id, n.p, k++); } }
+    if (SNAP) { let k = 0; for (const id in cur) { const n = cur[id], o = SNAP[id]; if (n.z === 'mana' && o && o.z !== 'mana') manaFly(id, n.p, k++, before); } }
     SNAP = cur;
     if (V.log.length < LOGN) LOGN = V.log.length;
     const fresh = V.log.slice(LOGN); LOGN = V.log.length;
@@ -582,6 +649,7 @@
   }
   function renderPrompt(P, O) {
     const pr = $('prompt'); let h = '';
+    if (SEQ && SEQ.l) { if (SEQ.l === 'play') return; pr.innerHTML = '<b>' + ({ dusk: 'Crépuscule', night: 'Nuit', morning: 'Matin' })[SEQ.l] + '</b><span class="note"> ' + ({ dusk: 'les expéditions avancent', night: 'les personnages rentrent en Réserve', morning: '' })[SEQ.l] + '</span>'; return; }
     if (!O || !P) { pr.innerHTML = '<span class="note">En attente de l’adversaire…</span>'; return; }
     const r = V.ready[me], ch = CH();
     if (ch) {
@@ -592,12 +660,12 @@
         else if (ch.kind === 'option') h += '<div style="display:grid;gap:5px">' + ch.opts.map((o, i) => '<button class="pri" style="text-align:left" data-choose="' + i + '">' + esc(o.label) + '</button>').join('') + '</div>';
         else if (ch.kind === 'anyexp') h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px"><button class="pri" data-choose="' + me + 'H">Mon Héros</button><button class="pri" data-choose="' + me + 'C">Mon Compagnon</button><button data-choose="' + (1 - me) + 'H">Héros adverse</button><button data-choose="' + (1 - me) + 'C">Compagnon adverse</button></div>';
         else if (ch.kind === 'yesno') h += '<div class="row"><button class="pri" data-choose="yes">Oui</button><button data-choose="no">Non</button></div>';
-        else h += '<div class="note">Clique une carte en surbrillance.</div>' + (ch.opt ? '<div class="row"><button data-choose="none">Ne rien choisir</button></div>' : '');
+        else h += (MOB() ? '' : '<div class="note">Clique une carte en surbrillance.</div>') + (ch.opt ? '<div class="row"><button data-choose="none">Ne rien choisir</button></div>' : '');
       }
     }
     else if (V.step === 'END') h = '<b>' + esc(V.players[V.winner].name) + ' gagne la partie !</b><div class="row">' + (ROGUE ? '<button class="pri" data-do="rogueEnd">Continuer l’aventure</button>' : '<button class="pri" data-do="rematch">Revanche</button>') + '</div>';
-    else if (V.step === 'SETUP_MANA') { const need = 3 - P.mana.length; h = r ? 'En attente de l’adversaire…' : 'Mise en place : <b>clique ' + need + ' cartes de ta main</b> pour ton mana (' + pick.size + '/' + need + ').<div class="row"><button class="pri" data-do="mana"' + (pick.size !== need ? ' disabled' : '') + '>Valider</button></div>'; }
-    else if (V.step === 'EXPAND') h = r ? 'En attente de l’adversaire…' : 'Matin : <b>clique une carte de ta main</b> pour la mettre en mana (facultatif).<div class="row"><button class="pri" data-do="mana">' + (pick.size ? 'Mettre en mana' : 'Ne rien mettre') + '</button></div>';
+    else if (V.step === 'SETUP_MANA') { const need = 3 - P.mana.length; h = r ? 'En attente de l’adversaire…' : (LANG === 'en' ? 'Setup: <b>' + (MOB() ? 'tap ' : 'click ') + need + ' cards</b> for your mana (' : 'Mise en place : <b>' + (MOB() ? 'touche ' + need + ' cartes' : 'clique ' + need + ' cartes de ta main') + '</b> pour ton mana (') + pick.size + '/' + need + ').<div class="row"><button class="pri" data-do="mana"' + (pick.size !== need ? ' disabled' : '') + '>Valider</button></div>'; }
+    else if (V.step === 'EXPAND') h = r ? 'En attente de l’adversaire…' : (MOB() ? (LANG === 'en' ? '<b>A card into mana?</b><br><span class="note">optional: tap a card</span><div' : '<b>Une carte en mana ?</b><br><span class="note">facultatif : touche une carte</span><div') : 'Matin : <b>clique une carte de ta main</b> pour la mettre en mana (facultatif).<div') + ' class="row"><button class="pri" data-do="mana">' + (pick.size ? 'Mettre en mana' : 'Ne rien mettre') + '</button></div>';
     else if (V.pending && ['noon', 'dusk', 'night'].includes(V.pending)) h = r ? 'En attente de l’adversaire…' : ({ noon: 'Midi', dusk: 'Crépuscule', night: 'Nuit' })[V.pending] + ' : des effets sont à appliquer à la main.<div class="row"><button class="pri" data-do="ready">Continuer</button></div>';
     else if (V.step === 'AFTERNOON') h = V.turn === me ? '<b>À toi de jouer.</b><span class="hint"> Glisse une carte sur une expédition, ou clique-la puis clique l’expédition.</span><div class="row">' + (V.inRush === me ? '<button class="pri" data-act=\'{"type":"skipRush"}\'>Ne rien jouer de plus</button>' : '<button class="pri" data-do="pass">Passer</button>') + '</div>' + (V.passed[1 - me] ? '<div class="note">L’adversaire a passé<span class="hint"> : joue autant de cartes que tu veux</span>.</div>' : '') : (V.passed[me] ? 'Tu as passé. L’adversaire termine sa journée…' : 'Tour de l’adversaire…');
     else if (V.step === 'CLEANUP') {
@@ -690,11 +758,11 @@
     document.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button !== 0) return; const c = e.target.closest && e.target.closest('#game .c[draggable]'); if (!c) return; e.preventDefault(); MD = { id: c.dataset.id, x: e.clientX, y: e.clientY, c, on: false, z: null }; });
     document.addEventListener('pointermove', e => { if (!MD) return;
       if (!MD.on) { if (Math.hypot(e.clientX - MD.x, e.clientY - MD.y) < 6) return; MD.on = true; DRAG = MD.id; PREVZ = null; clearPreview(); hideZoom();
-        const r = MD.c.getBoundingClientRect(), g = MD.c.cloneNode(true); g.classList.add('mdrag'); g.classList.remove('sel'); g.removeAttribute('draggable'); g.style.width = r.width + 'px'; g.style.height = r.height + 'px'; MD.ox = e.clientX - r.left; MD.oy = e.clientY - r.top; document.body.appendChild(g); MD.g = g; MD.c.classList.add('mdsrc'); document.body.classList.add('mdragging'); }
-      MD.g.style.transform = 'translate(' + (e.clientX - MD.ox) + 'px,' + (e.clientY - MD.oy) + 'px) rotate(-4deg) scale(1.05)';
+        const r = MD.c.getBoundingClientRect(), g = MD.c.cloneNode(true); g.classList.add('mdrag'); g.classList.remove('sel'); g.removeAttribute('draggable'); g.style.width = r.width + 'px'; g.style.height = r.height + 'px'; MD.ox = e.clientX - r.left; MD.oy = e.clientY - r.top; MD.w = r.width; MD.h = r.height; document.body.appendChild(g); MD.g = g; MD.c.classList.add('mdsrc'); document.body.classList.add('mdragging'); }
+      MD.lx = e.clientX; MD.ly = e.clientY; MD.g.style.transform = 'translate(' + (e.clientX - MD.ox) + 'px,' + (e.clientY - MD.oy) + 'px) rotate(-4deg) scale(1.05)';
       const t = document.elementFromPoint(e.clientX, e.clientY), z = t && t.closest ? t.closest('[data-drop]') : null;
       if (z !== MD.z) { if (MD.z) MD.z.style.outline = ''; MD.z = z; if (z) { z.style.outline = '2px dashed var(--acc)'; if (PREVZ !== z.dataset.drop) { PREVZ = z.dataset.drop; previewPlay(DRAG, PREVZ); } } else { PREVZ = null; clearPreview(); } } });
-    const mdEnd = drop => { if (!MD) return; const m = MD; MD = null; if (!m.on) return; if (m.g) m.g.remove(); m.c.classList.remove('mdsrc'); document.body.classList.remove('mdragging'); if (m.z) m.z.style.outline = ''; DRAG = null; PREVZ = null; clearPreview(); SUPCLICK = Date.now(); if (drop && m.z) playTo(m.id, m.z.dataset.drop); };
+    const mdEnd = drop => { if (!MD) return; const m = MD; MD = null; if (!m.on) return; if (m.g) m.g.remove(); m.c.classList.remove('mdsrc'); document.body.classList.remove('mdragging'); if (m.z) m.z.style.outline = ''; DRAG = null; PREVZ = null; clearPreview(); SUPCLICK = Date.now(); if (drop && m.z) { DROP = { id: m.id, x: m.lx - m.ox + m.w / 2, y: m.ly - m.oy + m.h / 2, w: m.w }; playTo(m.id, m.z.dataset.drop); DROP = null; } };
     document.addEventListener('pointerup', () => mdEnd(true)); window.addEventListener('blur', () => mdEnd(false)); document.addEventListener('keydown', e => { if (e.key === 'Escape') mdEnd(false); });
     document.addEventListener('click', e => { if (Date.now() - SUPCLICK < 300) { e.stopPropagation(); e.preventDefault(); } }, true);
     document.addEventListener('dragend', () => { DRAG = null; PREVZ = null; clearPreview(); });
@@ -714,7 +782,7 @@
   const MOB = () => matchMedia('(max-width:900px)').matches;
   // Espace / Entrée = le bouton principal de la boîte d'instructions
   document.addEventListener('keydown', e => {
-    if ((e.key !== ' ' && e.key !== 'Enter') || e.repeat || !V) return;
+    if ((e.key !== ' ' && e.key !== 'Enter') || e.repeat || !V) return; if (SEQ) { e.preventDefault(); skipSeq(); return; }
     const t = e.target; if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
     if (t && t.tagName === 'BUTTON' && !t.closest('#prompt')) return;
     const bs = [...document.querySelectorAll('#prompt button')].filter(b => !b.disabled && b.offsetParent);
@@ -750,6 +818,7 @@
   // ---------- Événements ----------
   function bindGame() {
     bindDrag(); if (window.matchMedia && matchMedia('(hover: hover)').matches) bindZoom();
+    document.addEventListener('click', e => { if (SEQ && !(e.target.closest && e.target.closest('.side'))) { e.stopPropagation(); e.preventDefault(); skipSeq(); } }, true);
     document.addEventListener('click', e => {
       const t = e.target;
       // Téléphone : toucher ailleurs que la carte agrandie (choix du mana / défausse) referme l'aperçu
