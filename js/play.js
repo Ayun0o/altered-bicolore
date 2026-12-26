@@ -279,7 +279,7 @@
   function foretell(p, a, snap) {
     if (!(SPD || mode === 'host') || mode === 'solo') return []; const P = S.players[p]; if (!P) return [];
     if (a.type === 'choose') { const id = a.target; return typeof id === 'string' && S.cards[id] && S.players.some(X => X && (X.reserve.includes(id) || X.lm.includes(id) || X.exp.H.includes(id) || X.exp.C.includes(id))) ? [{ l: 'aim', x: { p, id }, s: snap }] : []; }
-    const k = a.type === 'play' ? 'play' : a.type === 'support' ? 'sup' : a.type === 'tap' || a.type === 'heroT' ? 'tap' : ''; if (!k) return [];
+    const k = a.type === 'play' ? 'play' : a.type === 'support' || (a.type === 'tap' && a.s === 'e') ? 'sup' : a.type === 'tap' || a.type === 'heroT' ? 'tap' : ''; if (!k) return [];
     const id = a.id || P.hero, c = S.cards[id], d = c && DB[c.ref]; if (!d || c.tok || (k === 'play' && d.t === 'CHARACTER')) return [];
     return [{ l: 'cast', x: { p, ref: c.ref, k: k === 'play' ? (d.t === 'SPELL' ? 'spell' : 'perm') : id === P.hero ? 'hero' : k }, s: snap }];
   }
