@@ -12,6 +12,7 @@ Outil de deckbuilding non officiel pour **Altered TCG**, avec un format maison �
 - Aventure : dix combats de plus en plus durs, un deck qui grandit, des talents
 - Règles : le moteur (`js/engine.js`) lit le texte anglais de chaque carte et applique ses effets tout seul ; quand un choix revient au joueur, la table le lui demande
 - Uniques : `uq/` contient 33 589 vraies uniques (sets 1 à 6), rangées par set et faction ; l'Aventure y pioche pour les mutations, et le moteur lit leurs effets comme ceux des autres cartes
+- Partie en cours : notée à chaque action sur l'appareil (`alt-bi-game`, `alt-bi-game-adv` pour l'Aventure, `alt-bi-game-guest` pour l'invité). Page rechargée ou partie quittée : elle se reprend depuis le salon ; en ligne, l'hôte rouvre avec le même code et l'invité se reconnecte tout seul (`keepGame`, `resumeGame`, `joinGame` dans `js/play.js`).
 
 ## Format bicolore (v1)
 - Mono : règles officielles, 15 rares, 3 uniques

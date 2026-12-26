@@ -15,7 +15,7 @@
     const peer = new Peer(PREFIX + c, OPTS);
     let conn = null;
     peer.on('open', () => onStatus('open', c));
-    peer.on('error', e => onStatus('error', e && e.type === 'unavailable-id' ? 'Ce code est déjà pris, crée une nouvelle partie.' : nice(e)));
+    peer.on('error', e => onStatus('error', e && e.type === 'unavailable-id' ? 'Ce code est déjà pris, crée une nouvelle partie.' : nice(e), e && e.type));
     peer.on('connection', k => {
       if (conn && conn.open) { k.on('open', () => { k.send({ type: 'full' }); setTimeout(() => k.close(), 500); }); return; }
       conn = k;
@@ -38,7 +38,7 @@
       conn.on('error', e => onStatus('error', nice(e)));
     });
     peer.on('error', e => onStatus('error', e && e.type === 'peer-unavailable' ? 'Partie introuvable : vérifie le code, et que l’hôte a bien la page ouverte.' : nice(e)));
-    return { send: d => { if (conn && conn.open) conn.send(d); }, close: () => peer.destroy() };
+    return { send: d => { if (conn && conn.open) conn.send(d); }, alive: () => !!(conn && conn.open), close: () => peer.destroy() };
   }
 
   root.AlteredNet = { host, join };

@@ -214,7 +214,7 @@
     show('<div class="rgbox"><div class="rgtop">' + facLine(run) + ' · ' + esc(NM(DB[run.deck.hero])) + tokens(run) + '<span style="margin-left:auto;font-size:20px;color:#e0546a">' + hearts(run.lives) + '</span></div>' + track(run) +
       '<p class="note">' + (run.i === FIGHTS - 1 ? L('Dernier combat : le boss, avec un deck très amélioré.', 'Final fight: the boss, with a heavily upgraded deck.') : L('Combat ', 'Fight ') + (run.i + 1) + ' / ' + FIGHTS + ' · ' + (MINI.includes(run.i) ? L('★ Mini-boss : un adversaire nettement plus coriace.', '★ Mini-boss: a noticeably tougher opponent.') : L('Ton adversaire a un deck plus fort à chaque combat.', 'Your opponent’s deck gets stronger every fight.'))) +
       (bonusTxt(b) ? '<br>⚔️ ' + L('Avantage de l’adversaire : ', 'Opponent’s edge: ') + bonusTxt(b) : '') + (run.heat ? '<br>🔥 ' + L('Menace niveau ', 'Threat level ') + run.heat : '') + '</p>' +
-      '<div class="row rgmain" style="gap:8px;flex-wrap:wrap"><button class="pri" data-rg="fight"' + (deckCount(run.deck) < MINDECK ? ' disabled title="' + L('Il faut au moins 39 cartes', 'You need at least 39 cards') + '"' : '') + '>⚔️ ' + L('Combattre', 'Fight') + '</button><button data-rg="org">🃏 ' + L('Organiser mon deck', 'Organise my deck') + ' (' + deckCount(run.deck) + ')</button><button data-rg="quit" style="margin-left:auto">' + L('Abandonner la partie', 'Abandon the run') + '</button></div></div>' + (run.showDeck ? deckView(run) : ''));
+      '<div class="row rgmain" style="gap:8px;flex-wrap:wrap"><button class="pri" data-rg="fight"' + (deckCount(run.deck) < MINDECK ? ' disabled title="' + L('Il faut au moins 39 cartes', 'You need at least 39 cards') + '"' : '') + '>⚔️ ' + (canResume(P().saved && P().saved()) ? L('Reprendre le combat', 'Resume the fight') : L('Combattre', 'Fight')) + '</button><button data-rg="org">🃏 ' + L('Organiser mon deck', 'Organise my deck') + ' (' + deckCount(run.deck) + ')</button><button data-rg="quit" style="margin-left:auto">' + L('Abandonner la partie', 'Abandon the run') + '</button></div></div>' + (run.showDeck ? deckView(run) : ''));
   }
   const rareRefs = run => Object.keys(run.deck.cards).filter(r => P().DB[r] && P().DB[r].y === 'R');
   function deckView(run, act, only) {
@@ -244,14 +244,21 @@
   }
   let FIGHTING = false;
   async function fight() {
-    const run = load(); if (!run || FIGHTING) return; FIGHTING = true;
+    const run = load(); if (!run || FIGHTING) return; if (canResume(P().saved && P().saved())) return resumeFight(); FIGHTING = true;
     for (const c of Object.values(run.uq)) P().DB[c.r] = c;
     let e; try { e = await enemyDeck(run, run.i); } finally { FIGHTING = false; }
     const me = deckObj(run, run.deck, L('Mon deck', 'My deck')), foe = { hero: e.d.hero, cards: e.d.cards, name: FN[e.f], uq: e.uq };
     save(run);
     const who = FN[e.f]; // les étoiles (mini-boss) ou la couronne (boss) s'affichent autour du nom
     $('rogue').classList.add('hidden'); document.body.dataset.foe = e.boss ? 'boss' : e.mini ? (run.i === MINI[0] ? 'mini1' : 'mini2') : ''; document.body.dataset.foef = e.f;
-    P().start(me, foe, L('Toi', 'You'), who, won => after(won), Object.assign({ lv: e.lv }, e.bonus));
+    P().start(me, foe, L('Toi', 'You'), who, won => after(won), Object.assign({ lv: e.lv, adv: { seed: run.seed, i: run.i, lives: run.lives, foe: document.body.dataset.foe, foef: e.f } }, e.bonus));
+  }
+  // Un combat quitté en cours de route (page rechargée, retour au salon) se reprend là où il en était
+  function canResume(a) { const run = load(); return !!(a && run && !run.over && !run.reward && a.seed === run.seed && a.i === run.i && a.lives === run.lives); }
+  function resumeFight() {
+    const run = load(), a = P().saved(); if (!canResume(a)) return screen();
+    screen(); $('rogue').classList.add('hidden'); document.body.dataset.foe = a.foe || ''; document.body.dataset.foef = a.foef || '';
+    if (!P().resume(won => after(won))) screen();
   }
   // Après chaque combat, gagné ou perdu : draft puis amélioration. Les pièces ne viennent qu'avec une victoire.
   function after(won) {
@@ -422,5 +429,5 @@
     document.addEventListener('touchend', () => { clearTimeout(tm); if (lp) setTimeout(hideZ, 0); });
     document.addEventListener('click', e => { if (lp && e.target.closest && e.target.closest('#rogue')) { lp = false; e.stopPropagation(); e.preventDefault(); } }, true);
     document.addEventListener('scroll', hideZ, { passive: true }); }
-  window.AltRogue = { screen, _enemyDeck: enemyDeck, _foeOf: foeOf, _after: after, _draftOffer: draftOffer, _upOffer: upOffer, _meta: { load: loadMeta, save: saveMeta, spentOf, heatOf } };
+  window.AltRogue = { screen, canResume, resumeFight, _enemyDeck: enemyDeck, _foeOf: foeOf, _after: after, _draftOffer: draftOffer, _upOffer: upOffer, _meta: { load: loadMeta, save: saveMeta, spentOf, heatOf } };
 })();

@@ -96,7 +96,10 @@
     $('pdeck').onchange = () => store.set('alt-bi-lastdeck', $('pdeck').value);
     $('bHost').onclick = startHost; $('bJoin').onclick = () => startJoin($('jcode').value.trim()); $('jcode').onkeydown = e => { if (e.key === 'Enter') $('bJoin').click(); };
     $('bSolo').onclick = startSolo;
-    const q = new URLSearchParams(location.search).get('join'); if (q) $('jcode').value = q;
+    const q = new URLSearchParams(location.search).get('join'); if (q) $('jcode').value = q; renderResume();
+    $('resumeBox').addEventListener('click', e => { const x = e.target.closest('[data-resumex]'), b = e.target.closest('[data-resume]'); if (x) { dropGame(x.dataset.resumex); renderResume(); return; } if (!b) return; const k = b.dataset.resume;
+      if (k === GK + '-guest') { const g = store.get(k, null); if (g) { $('jcode').value = g.code; startJoin(g.code); } } else if (k === GK + '-adv') AltRogue.resumeFight(); else resumeGame(k); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'guest' && net && V && V.step !== 'END' && net.alive && !net.alive()) { const c = (store.get(GK + '-guest', null) || {}).code; if (c) { const n = net; try { n.close(); } catch (e) { } setConn('Connexion perdue : je réessaie…'); joinGame(c, needDeck(true), 0); } } });
     bindGame();
     const sb = $('statsBox'); if (sb) sb.innerHTML = statsHtml();
     cloudInit();
@@ -155,18 +158,23 @@
     const HF = hostFmt(); if (HF && window.AltFormats) { const r = AltFormats.check(d, DB, HF, LANG === 'en'); if (!r.ok) { $('lobbyMsg').innerHTML = '<span class="err">' + esc((LANG === 'en' ? 'Your deck is not valid in ' : 'Ton deck n’est pas valide en ') + AltFormats.name(HF, LANG === 'en') + ' : ' + r.errs.join(' ')) + '</span>'; return; } }
     HOSTF = HF;
     if (typeof Peer === 'undefined') { $('lobbyMsg').innerHTML = '<span class="err">Le module réseau n’a pas pu se charger.</span>'; return; }
-    mode = 'host'; me = 0; decksUsed[0] = d; addArt(d.art); names[0] = myName('Joueur 1');
+    ROGUE = null; TUTG = false; mode = 'host'; me = 0; decksUsed = [d]; addArt(d.art); names[0] = myName('Joueur 1');
     S = E.newGame({}); E.addPlayer(S, 0, names[0], d, DB);
     $('lobbyMsg').textContent = 'Création de la partie…';
-    net = NET.host(onHostMsg, (st, x) => {
-      if (st === 'open') { const link = location.origin + location.pathname + '?join=' + x; $('lobbyMsg').innerHTML = 'Code de la partie : <b style="font-size:20px">' + esc(x) + '</b><br>Envoie ce code (ou ce lien : <a href="' + esc(link) + '">' + esc(link) + '</a>) à ton adversaire. La partie commence dès qu’il rejoint. Garde cette page ouverte.' + (HOSTF && window.AltFormats ? '<br><b>Format ' + esc(AltFormats.name(HOSTF)) + '</b> : son deck doit être valide dans ce format.' : ''); showGame(); setConn('En attente de l’adversaire · code ' + x); }
+    openHost();
+  }
+  // code : reprise d'une partie, avec le même code (le serveur peut mettre quelques secondes à le libérer)
+  function openHost(code, tries) {
+    net = NET.host(onHostMsg, (st, x, ty) => {
+      if (st === 'open') { GCODE = x; if (code) { setConn('Partie reprise · code ' + x + ' : ton adversaire peut revenir.'); return; } const link = location.origin + location.pathname + '?join=' + x; $('lobbyMsg').innerHTML = 'Code de la partie : <b style="font-size:20px">' + esc(x) + '</b><br>Envoie ce code (ou ce lien : <a href="' + esc(link) + '">' + esc(link) + '</a>) à ton adversaire. La partie commence dès qu’il rejoint. Garde cette page ouverte.' + (HOSTF && window.AltFormats ? '<br><b>Format ' + esc(AltFormats.name(HOSTF)) + '</b> : son deck doit être valide dans ce format.' : ''); showGame(); setConn('En attente de l’adversaire · code ' + x); }
       else if (st === 'peer') setConn('Adversaire connecté');
       else if (st === 'left') setConn('Adversaire déconnecté : il peut revenir avec le même code.');
+      else if (st === 'error' && code && tries > 0 && mode === 'host') { const n = net; clearTimeout(RJT); RJT = setTimeout(() => { if (mode !== 'host' || net !== n) return; try { n.close(); } catch (e) { } openHost(code, tries - 1); }, 2500); }
       else if (st === 'error') { $('lobbyMsg').innerHTML = '<span class="err">' + esc(x) + '</span>'; setConn('Erreur réseau : ' + x); }
-    });
+    }, code);
   }
   function onHostMsg(m) {
-    if (!m || typeof m !== 'object') return;
+    if (!m || typeof m !== 'object' || !S || mode !== 'host') return;
     if (m.type === 'hello') {
       if (!S.players[1]) { const deck = sanitizeDeck(m.deck); if (deck) addArt(m.deck.art); if (!deck) { net.send({ type: 'err', m: 'Deck invalide.' }); return; }
         if (HOSTF && window.AltFormats) { const r = AltFormats.check({ hero: deck.hero, sec: String(m.deck.sec || ''), cards: deck.cards }, DB, HOSTF); if (!r.ok) { net.send({ type: 'err', m: 'Cette partie est en format ' + AltFormats.name(HOSTF) + ' : ton deck n’est pas valide (' + r.errs.join(' ') + '). Choisis un autre deck et rejoins de nouveau.' }); setConn('Deck de l’adversaire refusé (format ' + AltFormats.name(HOSTF) + ')'); return; } } decksUsed[1] = deck; names[1] = String(m.name || 'Joueur 2').slice(0, 24); if (names[1] === names[0]) names[1] += ' (2)'; E.addPlayer(S, 1, names[1], deck, DB); E.advance(S, DB); }
@@ -182,16 +190,23 @@
     const d = needDeck(); if (!d) return;
     if (!/^[A-Za-z0-9]{6}$/.test(code)) { $('lobbyMsg').innerHTML = '<span class="err">Le code fait 6 caractères.</span>'; return; }
     if (typeof Peer === 'undefined') { $('lobbyMsg').innerHTML = '<span class="err">Le module réseau n’a pas pu se charger.</span>'; return; }
-    mode = 'guest'; me = 1; $('lobbyMsg').textContent = 'Connexion…';
-    net = NET.join(code, m => {
-      if (!m) return;
-      if (m.type === 'state') { addArt(m.art); if (m.uq && window.AltUniques) for (const v of Object.values(m.uq)) { const c = AltUniques.sanitize(v); if (c) DB[c.r] = c; } if (!V) V = m.v; showGame(true); present(Array.isArray(m.seq) ? m.seq.slice(0, 6) : [], m.v); }
+    mode = 'guest'; me = 1; ROGUE = null; $('lobbyMsg').textContent = 'Connexion…'; joinGame(code.toUpperCase(), d, 0);
+  }
+  // Connexion perdue (page rechargée d'un côté, téléphone en veille…) : l'invité réessaie tout seul pendant quelques minutes
+  let RJT = null;
+  function joinGame(code, d, tries) {
+    const again = () => { if (mode !== 'guest' || !V || V.step === 'END' || tries > 60) return false; clearTimeout(RJT); setConn('Connexion perdue : je réessaie…'); RJT = setTimeout(() => { if (mode !== 'guest') return; if (net) try { net.close(); } catch (e) { } joinGame(code, d, tries + 1); }, 3000); return true; };
+    const n = net = NET.join(code, m => {
+      if (!m || net !== n) return;
+      if (m.type === 'state') { clearTimeout(RJT); tries = 0; if (m.v && m.v.step === 'END') dropGame(GK + '-guest'); else store.set(GK + '-guest', { code, t: Date.now() }); addArt(m.art); if (m.uq && window.AltUniques) for (const v of Object.values(m.uq)) { const c = AltUniques.sanitize(v); if (c) DB[c.r] = c; } if (!V) V = m.v; showGame(true); present(Array.isArray(m.seq) ? m.seq.slice(0, 6) : [], m.v); }
       else if (m.type === 'err') flash(m.m);
       else if (m.type === 'full') { $('lobbyMsg').innerHTML = '<span class="err">Cette partie a déjà deux joueurs.</span>'; }
     }, (st, x) => {
+      if (net !== n) return;
       if (st === 'connected') { net.send({ type: 'hello', name: myName('Joueur 2'), deck: { hero: d.hero, cards: d.cards, uq: d.uq, art: d.art, sec: d.sec || '' } }); setConn('Connecté'); }
-      else if (st === 'left') setConn('Connexion perdue avec l’hôte.');
-      else if (st === 'error') { $('lobbyMsg').innerHTML = '<span class="err">' + esc(x) + '</span>'; setConn('Erreur : ' + x); }
+      else if (st === 'left') { if (!again()) setConn('Connexion perdue avec l’hôte.'); }
+      else if (st === 'error' && again()) return;
+      else if (st === 'error') { if (!V && mode === 'guest') { mode = null; if (/introuvable/.test(x)) { dropGame(GK + '-guest'); renderResume(); } } $('lobbyMsg').innerHTML = '<span class="err">' + esc(x) + '</span>'; setConn('Erreur : ' + x); }
     });
   }
 
@@ -200,7 +215,7 @@
     if (tuto === true) { const s0 = STARTERS[0]; if (s0) { const sel = $('pdeck'); if (sel) sel.value = s0.id; } }
     const a = needDeck(true); if (!a) return; const b0 = getDeck($('sdeck').value), b = deckOK(b0) ? b0 : (deckOK(a) ? a : starterDeck());
     const vsAI = !$('soloAI') || $('soloAI').checked;
-    mode = vsAI ? 'ai' : 'solo'; AIL = tuto === true ? 0 : AILV; me = 0; decksUsed = [a, b]; addArt(a.art); addArt(b.art); names = [myName('Joueur 1'), vsAI ? 'Ordinateur' : 'Joueur 2'];
+    ROGUE = null; TUTG = tuto === true; GCODE = ''; mode = vsAI ? 'ai' : 'solo'; AIL = TUTG ? 0 : AILV; me = 0; decksUsed = [a, b]; addArt(a.art); addArt(b.art); names = [myName('Joueur 1'), vsAI ? 'Ordinateur' : 'Joueur 2'];
     S = E.newGame({}); E.addPlayer(S, 0, names[0], a, DB); E.addPlayer(S, 1, names[1], b, DB); E.advance(S, DB);
     if (!vsAI) $('bSwitch').classList.remove('hidden'); else $('bSwitch').classList.add('hidden'); setConn(vsAI ? 'Contre l’ordinateur' : 'Partie d’essai');
     showGame(); push();
@@ -214,14 +229,50 @@
     const t = [FOEB.mana ? '+' + FOEB.mana + (LANG === 'en' ? ' Mana Orb' + (FOEB.mana > 1 ? 's' : '') : ' Orbe' + (FOEB.mana > 1 ? 's' : '') + ' de mana') : '', FOEB.cards ? '+' + FOEB.cards + (LANG === 'en' ? ' card' + (FOEB.cards > 1 ? 's' : '') + ' in hand' : ' carte' + (FOEB.cards > 1 ? 's' : '') + ' en main') : ''].filter(Boolean).join(', ');
     S.log.push({ d: S.day, m: (LANG === 'en' ? '⚔️ Opponent’s edge: ' : '⚔️ Avantage de l’adversaire : ') + t + '.' }); }
   window.AltPlay = { get DB() { return DB; }, get STARTERS() { return STARTERS; }, E, get LANG() { return LANG; }, cardImg: ref => imgOld({ ref, id: 'rg' }),
-    start(a, b, na, nb, onEnd, foeBonus) { ROGUE = onEnd; FOELV = foeBonus && foeBonus.lv != null ? foeBonus.lv : 1; FOEB = foeBonus && (foeBonus.mana || foeBonus.cards) ? { mana: foeBonus.mana | 0, cards: foeBonus.cards | 0, done: false } : null; mode = 'ai'; me = 0; decksUsed = [a, b]; addArt(a.art); addArt(b.art); names = [na, nb]; for (const d of [a, b]) for (const c of Object.values(d.uq || {})) DB[c.r] = c;
-      S = E.newGame({}); E.addPlayer(S, 0, na, a, DB); E.addPlayer(S, 1, nb, b, DB); E.advance(S, DB); sel = null; hist = []; $('bSwitch').classList.add('hidden'); setConn('Aventure'); showGame(); push(); } };
+    start(a, b, na, nb, onEnd, foeBonus) { ROGUE = onEnd; TUTG = false; ADV = foeBonus && foeBonus.adv || null; FOELV = foeBonus && foeBonus.lv != null ? foeBonus.lv : 1; FOEB = foeBonus && (foeBonus.mana || foeBonus.cards) ? { mana: foeBonus.mana | 0, cards: foeBonus.cards | 0, done: false } : null; mode = 'ai'; me = 0; decksUsed = [a, b]; addArt(a.art); addArt(b.art); names = [na, nb]; for (const d of [a, b]) for (const c of Object.values(d.uq || {})) DB[c.r] = c;
+      S = E.newGame({}); E.addPlayer(S, 0, na, a, DB); E.addPlayer(S, 1, nb, b, DB); E.advance(S, DB); sel = null; hist = []; $('bSwitch').classList.add('hidden'); setConn('Aventure'); showGame(); push(); },
+    // Combat d'Aventure gardé en cours de route
+    saved: () => { const g = savedGame(GK + '-adv'); return g && g.adv ? g.adv : null; }, resume: onEnd => resumeGame(GK + '-adv', onEnd) };
   function rematch() {
     if (mode === 'guest') { net.send({ type: 'rematch' }); return; }
     if (!decksUsed[1]) return;
     S = E.newGame({}); E.addPlayer(S, 0, names[0], decksUsed[0], DB); E.addPlayer(S, 1, names[1], decksUsed[1], DB); E.advance(S, DB); sel = null; hist = []; push();
   }
 
+  // ---------- Partie en cours, gardée sur l'appareil ----------
+  // Un téléphone recharge souvent la page quand on change d'appli : la partie est notée à chaque action, et se reprend là où elle en était
+  const GK = 'alt-bi-game'; let GCODE = '', TUTG = false, ADV = null;
+  const gkey = () => GK + (ROGUE ? '-adv' : ''), dropGame = k => { try { localStorage.removeItem(k || gkey()); } catch (e) { } };
+  function keepGame() {
+    if (TUTG || !S || !['ai', 'solo', 'host'].includes(mode) || !S.players[1]) return; if (S.step === 'END') { dropGame(); return; }
+    const uq = {}; for (const id in S.cards) { const r = S.cards[id].ref, d = DB[r]; if (d && d.u && !uq[r]) { uq[r] = {}; for (const k in d) if (k[0] !== '_') uq[r][k] = d[k]; } }
+    store.set(gkey(), { v: 1, t: Date.now(), mode, me, names, S, uq, decks: decksUsed, art: ART, ail: AIL, lv: FOELV, bonus: FOEB, code: GCODE, fmt: HOSTF, adv: ROGUE ? ADV : null });
+  }
+  function savedGame(k) { const g = store.get(k, null); return g && g.v === 1 && g.S && g.S.players && g.S.players[1] && Date.now() - g.t < 4 * 864e5 ? g : null; }
+  function resumeGame(k, onEnd) {
+    const g = savedGame(k); if (!g) { renderResume(); return false; }
+    try {
+      for (const c of Object.values(g.uq || {})) if (/^ALT_[A-Z0-9]+_[AB]_[A-Z]{2}_\d+_U_\d+$/.test(c.r || '')) DB[c.r] = c;
+      ROGUE = onEnd || null; ADV = g.adv; FOELV = g.lv; FOEB = g.bonus; AIL = g.ail; HOSTF = g.fmt || ''; GCODE = g.code || ''; TUTG = false; mode = g.mode; me = g.me; names = g.names; decksUsed = g.decks; addArt(g.art); S = g.S; V = null; sel = null; hist = []; FR = []; pick = new Set(); keep = { R: new Set(), L: new Set() };
+      $('bSwitch').classList.toggle('hidden', mode !== 'solo'); setConn(ROGUE ? 'Aventure' : mode === 'ai' ? 'Contre l’ordinateur' : mode === 'solo' ? 'Partie d’essai' : 'En attente de l’adversaire…');
+      if (mode === 'host') openHost(GCODE, 8); showGame(); push(); return true;
+    } catch (e) { console.warn('reprise', e); dropGame(k); leave(); flash('Cette partie ne peut plus être reprise.'); return false; }
+  }
+  // Retour au salon : la partie reste gardée (en ligne aussi, avec le même code)
+  function leave() {
+    clearTimeout(aiT); clearTimeout(RJT); if (SEQ) { clearTimeout(SEQ.t); SEQ = null; } document.body.removeAttribute('data-seq'); document.body.classList.remove('sideopen', 'mixview', 'rsvview', 'arrows', 'lost');
+    const n = net, adv = ROGUE && ADV; net = null; mode = null; S = null; V = null; sel = null; ASKM = null; ROGUE = null; hist = []; FR = []; if (n) try { n.close(); } catch (e) { }
+    delete document.body.dataset.foe; $('game').classList.add('hidden'); if (adv && window.AltRogue) return AltRogue.screen();   // l'Aventure revient à sa carte
+    $('lobby').classList.remove('hidden'); $('lobbyMsg').innerHTML = ''; window.scrollTo(0, 0); renderResume(); const sb = $('statsBox'); if (sb) sb.innerHTML = statsHtml();
+  }
+  function renderResume() {
+    const box = $('resumeBox'); if (!box) return; const en = LANG === 'en', day = g => (en ? 'Day ' : 'Jour ') + Math.max(1, g.S.day), row = (k, t, s) => '<div class="rsm"><button type="button" class="pri" data-resume="' + k + '"><b>▶ ' + t + '</b><small>' + esc(s) + '</small></button><button type="button" data-resumex="' + k + '" aria-label="' + (en ? 'Forget this game' : 'Oublier cette partie') + '">✕</button></div>';
+    let h = ''; const a = savedGame(GK + '-adv'), g = savedGame(GK), q = store.get(GK + '-guest', null);
+    if (a && a.adv && window.AltRogue && AltRogue.canResume(a.adv)) h += row(GK + '-adv', en ? 'Resume your Adventure fight' : 'Reprendre ton combat d’Aventure', (en ? 'Fight ' : 'Combat ') + (a.adv.i + 1) + ' · ' + day(a) + ' · ' + (en ? 'vs ' : 'contre ') + a.names[1]);
+    if (g) h += row(GK, en ? 'Resume your game' : 'Reprendre ta partie', day(g) + ' · ' + (g.mode === 'ai' ? (en ? 'vs the computer' : 'contre l’ordinateur') : g.mode === 'solo' ? (en ? 'both sides' : 'les deux côtés') : (en ? 'online vs ' : 'en ligne contre ') + g.names[1] + ' · code ' + g.code));
+    if (q && q.code && Date.now() - q.t < 864e5) h += row(GK + '-guest', en ? 'Go back to your online game' : 'Revenir dans ta partie en ligne', 'Code ' + q.code);
+    box.innerHTML = h; box.hidden = !h;
+  }
   let hist = [];
   let FR = [];   // étapes de la dernière action (carte posée, Crépuscule, Nuit, Matin), montrées une par une
   function applyAct(p, a) { const snap = JSON.stringify(S), fr = []; E.onStep = (s, l, x) => { if (s === S && SPD) fr.push({ l, x, s: JSON.stringify(s) }); };
@@ -238,7 +289,7 @@
     const err = applyAct(me, a); if (err) flash(err); push();
   }
   function push() {
-    foeBonus(); const fr = FR; FR = [];
+    foeBonus(); keepGame(); const fr = FR; FR = [];
     const mk = q => fr.map(f => { const s = JSON.parse(f.s); s.choices = []; const v = E.view(s, q); v.log = v.log.slice(-80); return { l: f.l, x: f.x, v }; });
     if (mode === 'host' && net && S.players[1]) { const uq = {}; for (const k in DB) if (DB[k].u) uq[k] = DB[k]; net.send({ type: 'state', v: E.view(S, 1), uq, art: ART, seq: mk(1) }); }
     present(mk(me), E.view(S, me));
@@ -282,9 +333,10 @@
   let PREL = null;
   function preload() { if (PREL || !V) return; PREL = 1; const refs = new Set(); for (const d of mode === 'ai' || mode === 'solo' ? decksUsed : [decksUsed[me]]) if (d) { refs.add(d.hero); Object.keys(d.cards || {}).forEach(r => refs.add(r)); }
     const L = [...refs].filter(r => DB[r]).map(r => IMG(DB[r].u ? uqBase(AltUniques.familyOf(r), DB[r].f, DB) : r)).concat(['img/ui/scan/cardback.webp']); let i = 0; const nx = () => { const u = L[i++]; if (!u) { setTimeout(() => PREL = null, 1000); return; } const m = new Image(); m.onload = m.onerror = nx; m.src = u; }; for (let k = 0; k < 4; k++) nx(); }
-  function setConn(t) { $('conn').textContent = t; }
+  // Une connexion perdue se voit aussi sur téléphone (bandeau en haut de la table)
+  function setConn(t) { $('conn').textContent = t; document.body.classList.toggle('lost', /^(Connexion perdue|Adversaire déconnecté|Partie reprise)/.test(t)); }
   // Petit message au-dessus de la zone de jeu (« Pas assez de mana »…)
-  let flashT; function flash(m) { let t = $('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); } t.textContent = LANG === 'en' ? LG.tr(m) : m; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(flashT); flashT = setTimeout(() => t.classList.remove('on'), 2600); }
+  let flashT; function flash(m, ok) { let t = $('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); } t.textContent = LANG === 'en' ? LG.tr(m) : m; t.classList.remove('on'); t.classList.toggle('ok', !!ok); void t.offsetWidth; t.classList.add('on'); clearTimeout(flashT); flashT = setTimeout(() => t.classList.remove('on'), 2600); }
 
   // ---------- Rendu ----------
   let TOKENS = [];
@@ -515,7 +567,7 @@
     const an = w.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(' + dx * .55 + 'px,' + (dy * .55 - 30) + 'px) rotate(-12deg) scale(.7)', opacity: 1, offset: .55 }, { transform: 'translate(' + dx + 'px,' + dy + 'px) rotate(-25deg) scale(.18)', opacity: .15 }], { duration: ms, delay: d * 120 * AS(), easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'both' });
     an.onfinish = () => { w.remove(); box.classList.remove('mgain'); void box.offsetWidth; box.classList.add('mgain'); }; }
   function render() {
-    if (!V) return; clearPreview(); const before = FX.snap(FXS); if (DROP && before.has(DROP.id)) Object.assign(before.get(DROP.id), DROP); DROP = null; { const q = $('rgQuit'); if (q) q.hidden = !ROGUE; }
+    if (!V) return; clearPreview(); const before = FX.snap(FXS); if (DROP && before.has(DROP.id)) Object.assign(before.get(DROP.id), DROP); DROP = null; { const q = $('rgQuit'); if (q) q.hidden = !ROGUE || V.step === 'END'; }
     const _sy = window.scrollY, _mn = document.querySelector('#game .main'), _mt = _mn ? _mn.scrollTop : 0;
     if (V.step !== lastStep) { pick = new Set(); lastStep = V.step; }
     computeGlow();
@@ -654,7 +706,7 @@
     }
     else if (ASKM) { const en = LANG === 'en', T = m => m.m === 'scout' ? [en ? 'Scout' : 'Repérage', en ? 'then it goes to Reserve' : 'puis elle part en Réserve'] : m.m === 'temple' ? ['Temple', en ? 'as a Landmark' : 'comme Repère'] : m.pay ? [en ? 'Reduced cost' : 'Coût réduit', LG.payTxt(m.pay)] : m.only ? [en ? 'Reduced cost' : 'Coût réduit', en ? 'can only target a Gigantic Character' : 'ne peut cibler qu’un personnage Gigantesque'] : [en ? 'Normally' : 'Normalement', ''];
       h = '<b data-noi18n>' + (en ? 'How do you play it?' : 'Comment la jouer ?') + '</b><div class="row chopts" data-noi18n>' + ASKM.M.map(m => { const t = T(m); return '<button class="pri" data-mode="' + m.m + '"><b>' + t[0] + '</b> · ' + m.cost + ' mana' + (t[1] ? ' <small>' + t[1] + '</small>' : '') + '</button>'; }).join('') + '<button data-mode="no">' + (en ? 'Cancel' : 'Annuler') + '</button></div>'; }
-    else if (V.step === 'END') h = '<b data-noi18n>' + (V.winner === me && mode !== 'solo' ? (LANG === 'en' ? 'You win the game!' : 'Tu gagnes la partie !') : esc(V.players[V.winner].name) + (LANG === 'en' ? ' wins the game!' : ' gagne la partie !')) + '</b><div class="row">' + (ROGUE ? '<button class="pri" data-do="rogueEnd">Continuer l’aventure</button>' : '<button class="pri" data-do="rematch">Revanche</button>') + '</div>';
+    else if (V.step === 'END') h = '<b data-noi18n>' + (V.winner === me && mode !== 'solo' ? (LANG === 'en' ? 'You win the game!' : 'Tu gagnes la partie !') : esc(V.players[V.winner].name) + (LANG === 'en' ? ' wins the game!' : ' gagne la partie !')) + '</b><div class="row">' + (ROGUE ? '<button class="pri" data-do="rogueEnd">Continuer l’aventure</button>' : '<button class="pri" data-do="rematch">Revanche</button><button data-do="leave">' + (LANG === 'en' ? 'Lobby' : 'Salon') + '</button>') + '</div>';
     else if (V.step === 'SETUP_MANA') { const need = 3 - P.mana.length; h = r ? 'En attente de l’adversaire…' : (LANG === 'en' ? 'Setup: <b>' + (MOB() ? 'tap ' : 'click ') + need + ' cards</b> for your mana (' : 'Mise en place : <b>' + (MOB() ? 'touche ' + need + ' cartes' : 'clique ' + need + ' cartes de ta main') + '</b> pour ton mana (') + pick.size + '/' + need + ').<div class="row"><button class="pri" data-do="mana"' + (pick.size !== need ? ' disabled' : '') + '>Valider</button></div>'; }
     else if (V.step === 'EXPAND') h = r ? 'En attente de l’adversaire…' : (MOB() ? (LANG === 'en' ? '<b>A card into mana?</b><br><span class="note">optional: tap a card</span><div' : '<b>Une carte en mana ?</b><br><span class="note">facultatif : touche une carte</span><div') : 'Matin : <b>clique une carte de ta main</b> pour la mettre en mana (facultatif).<div') + ' class="row"><button class="pri" data-do="mana">' + (pick.size ? 'Mettre en mana' : 'Ne rien mettre') + '</button></div>';
     else if (V.pending && ['noon', 'dusk', 'night'].includes(V.pending)) h = r ? 'En attente de l’adversaire…' : ({ noon: 'Midi', dusk: 'Crépuscule', night: 'Nuit' })[V.pending] + ' : des effets sont à appliquer à la main.<div class="row"><button class="pri" data-do="ready">Continuer</button></div>';
@@ -845,7 +897,8 @@
         else if (k === 'undo') { if (mode === 'guest') net.send({ type: 'undo' }); else { const e = undo(me); if (e) flash(e); push(); } }
         else if (k === 'mana') { const ids = [...pick]; pick = new Set(); dispatch({ type: 'toManaMany', ids }); }
         else if (k === 'rematch') rematch();
-        else if (k === 'rogueQuit') { if (!ROGUE) return; AltAsk.yes('Abandonner ce combat ? Il compte comme une défaite.', 'Give up this fight? It counts as a defeat.', ['Abandonner', 'Give up'], 1).then(ok => { const cb = ROGUE; if (!ok || !cb) return; ROGUE = null; mode = null; S = null; V = null; $('game').classList.add('hidden'); cb(false); }); }
+        else if (k === 'leave') { const on = V && V.step !== 'END' && !TUTG && (mode === 'guest' || (S && S.players[1])); const a = !!ROGUE; leave(); if (on) flash(a ? 'Combat gardé : tu peux le reprendre quand tu veux.' : 'Partie gardée : tu peux la reprendre au salon.', 1); }
+        else if (k === 'rogueQuit') { if (!ROGUE) return; AltAsk.yes('Abandonner ce combat ? Il compte comme une défaite.', 'Give up this fight? It counts as a defeat.', ['Abandonner', 'Give up'], 1).then(ok => { const cb = ROGUE; if (!ok || !cb) return; dropGame(); ROGUE = null; mode = null; S = null; V = null; $('game').classList.add('hidden'); cb(false); }); }
         else if (k === 'rogueEnd') { const cb = ROGUE, w = V.winner === me; ROGUE = null; mode = null; S = null; V = null; $('game').classList.add('hidden'); if (cb) cb(w); }
         else if (k === 'cleanup') { const P = V.players[me]; dispatch({ type: 'cleanup', keepR: P.reserve.filter(x => !keep.R.has(x)), keepL: P.lm.filter(x => !keep.L.has(x)) }); keep = { R: new Set(), L: new Set() }; }
         else if (k === 'closeSide') { sideView = 'card'; renderSide(); }
