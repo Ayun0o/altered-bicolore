@@ -829,7 +829,7 @@ function mselBuild(id){const sel=$(id),opts=[...sel.options],all=opts[0].text,it
  w.querySelector('.msclr').onclick=()=>{set.clear();w.querySelectorAll('input').forEach(i=>i.checked=false);upd();shown=60;renderGrid()}}
 document.addEventListener('click',()=>document.querySelectorAll('.ms.open').forEach(x=>x.classList.remove('open')));
 async function start(){
- try{const r=await fetch('cards.json?v=1795813434');CARDS=await r.json()}catch(e){$('sync').textContent='Impossible de charger les cartes.';return}
+ try{const r=await fetch('cards.json?v=1798245675');CARDS=await r.json()}catch(e){$('sync').textContent='Impossible de charger les cartes.';return}
  if(window.AltUniques){try{const ra=await fetch('alts.json');if(ra.ok)ALTS=await ra.json()}catch(e){}}
  for(const c of CARDS){BY[c.r]=c;c._s=norm(c.n+' '+c.en+' '+c.x+' '+c.e+' '+c.xe+' '+c.ee+' '+c.st.join(' ')+' '+c.ste.join(' '))}
  $('fSet').innerHTML+=Object.entries(SETN).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('');
