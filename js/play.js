@@ -200,7 +200,7 @@
     if (tuto === true) { const s0 = STARTERS[0]; if (s0) { const sel = $('pdeck'); if (sel) sel.value = s0.id; } }
     const a = needDeck(true); if (!a) return; const b0 = getDeck($('sdeck').value), b = deckOK(b0) ? b0 : (deckOK(a) ? a : starterDeck());
     const vsAI = !$('soloAI') || $('soloAI').checked;
-    mode = vsAI ? 'ai' : 'solo'; me = 0; decksUsed = [a, b]; addArt(a.art); addArt(b.art); names = [myName('Joueur 1'), vsAI ? 'Ordinateur' : 'Joueur 2'];
+    mode = vsAI ? 'ai' : 'solo'; AIL = tuto === true ? 0 : AILV; me = 0; decksUsed = [a, b]; addArt(a.art); addArt(b.art); names = [myName('Joueur 1'), vsAI ? 'Ordinateur' : 'Joueur 2'];
     S = E.newGame({}); E.addPlayer(S, 0, names[0], a, DB); E.addPlayer(S, 1, names[1], b, DB); E.advance(S, DB);
     if (!vsAI) $('bSwitch').classList.remove('hidden'); else $('bSwitch').classList.add('hidden'); setConn(vsAI ? 'Contre l’ordinateur' : 'Partie d’essai');
     showGame(); push();
@@ -214,7 +214,7 @@
     const t = [FOEB.mana ? '+' + FOEB.mana + (LANG === 'en' ? ' Mana Orb' + (FOEB.mana > 1 ? 's' : '') : ' Orbe' + (FOEB.mana > 1 ? 's' : '') + ' de mana') : '', FOEB.cards ? '+' + FOEB.cards + (LANG === 'en' ? ' card' + (FOEB.cards > 1 ? 's' : '') + ' in hand' : ' carte' + (FOEB.cards > 1 ? 's' : '') + ' en main') : ''].filter(Boolean).join(', ');
     S.log.push({ d: S.day, m: (LANG === 'en' ? '⚔️ Opponent’s edge: ' : '⚔️ Avantage de l’adversaire : ') + t + '.' }); }
   window.AltPlay = { get DB() { return DB; }, get STARTERS() { return STARTERS; }, E, get LANG() { return LANG; }, cardImg: ref => imgOld({ ref, id: 'rg' }),
-    start(a, b, na, nb, onEnd, foeBonus) { ROGUE = onEnd; FOEB = foeBonus && (foeBonus.mana || foeBonus.cards) ? { mana: foeBonus.mana | 0, cards: foeBonus.cards | 0, done: false } : null; mode = 'ai'; me = 0; decksUsed = [a, b]; addArt(a.art); addArt(b.art); names = [na, nb]; for (const d of [a, b]) for (const c of Object.values(d.uq || {})) DB[c.r] = c;
+    start(a, b, na, nb, onEnd, foeBonus) { ROGUE = onEnd; FOELV = foeBonus && foeBonus.lv != null ? foeBonus.lv : 1; FOEB = foeBonus && (foeBonus.mana || foeBonus.cards) ? { mana: foeBonus.mana | 0, cards: foeBonus.cards | 0, done: false } : null; mode = 'ai'; me = 0; decksUsed = [a, b]; addArt(a.art); addArt(b.art); names = [na, nb]; for (const d of [a, b]) for (const c of Object.values(d.uq || {})) DB[c.r] = c;
       S = E.newGame({}); E.addPlayer(S, 0, na, a, DB); E.addPlayer(S, 1, nb, b, DB); E.advance(S, DB); sel = null; hist = []; $('bSwitch').classList.add('hidden'); setConn('Aventure'); showGame(); push(); } };
   function rematch() {
     if (mode === 'guest') { net.send({ type: 'rematch' }); return; }
@@ -259,6 +259,9 @@
     go(0);
   }
   function skipSeq() { if (!SEQ) return false; clearTimeout(SEQ.t); SEQ.end(); return true; }
+  // Niveau de l'ordinateur en partie libre (0 Facile, 1 Normal, 2 Difficile), choisi au salon ; le tutoriel reste au plus facile, l'Aventure fixe le sien
+  let AILV = 1, AIL = 1, FOELV = 1; try { const x = localStorage.getItem('alt-bi-ailv'); if (/^[012]$/.test(x || '')) AILV = +x; } catch (_) {}
+  document.querySelectorAll('input[name=ailv]').forEach(r => { r.checked = +r.value === AILV; r.addEventListener('change', () => { if (!r.checked) return; AILV = +r.value; try { localStorage.setItem('alt-bi-ailv', AILV); } catch (_) {} }); });
   let aiT = null;
   // Vitesse du jeu : ×1, ×1.5, ×2 ou 0 = sans animation (les effets d'ambiance, eux, ne changent pas)
   let SPD = +(localStorage.getItem('alt-bi-speed') || 1) || 0;
@@ -271,7 +274,7 @@
     if (!(S.choices.length ? S.choices[0].p === 1 : S.step === 'AFTERNOON' ? S.turn === 1 : S.winner == null)) return;
     // Il réfléchit après l'arrivée des cartes (l'animation n'est jamais coupée), puis joue au même rythme qu'avant
     const t0 = Date.now(), w = SPD ? 520 * AS() : 40;
-    aiT = setTimeout(() => { if (mode !== 'ai') return; const b = AlteredAI.next(S, 1, DB); if (!b) return;
+    aiT = setTimeout(() => { if (mode !== 'ai') return; const b = AlteredAI.next(S, 1, DB, { lv: ROGUE ? FOELV : AIL }); if (!b) return;
       aiT = setTimeout(() => { if (mode !== 'ai') return; const err = applyAct(1, b); if (err) { console.warn('IA', err, b); if (b.type === 'play') applyAct(1, { type: 'pass' }); } push(); }, Math.max(0, (SPD ? Math.round((b.type === 'play' ? 1400 : 750) * AS()) : 60) - (Date.now() - t0))); }, w);
   }
   function showGame(quiet) { $('lobby').classList.add('hidden'); $('game').classList.remove('hidden'); if (!V && S) V = E.view(S, me); if (!quiet) render(); preload(); }
@@ -651,7 +654,7 @@
     }
     else if (ASKM) { const en = LANG === 'en', T = m => m.m === 'scout' ? [en ? 'Scout' : 'Repérage', en ? 'then it goes to Reserve' : 'puis elle part en Réserve'] : m.m === 'temple' ? ['Temple', en ? 'as a Landmark' : 'comme Repère'] : m.pay ? [en ? 'Reduced cost' : 'Coût réduit', LG.payTxt(m.pay)] : m.only ? [en ? 'Reduced cost' : 'Coût réduit', en ? 'can only target a Gigantic Character' : 'ne peut cibler qu’un personnage Gigantesque'] : [en ? 'Normally' : 'Normalement', ''];
       h = '<b data-noi18n>' + (en ? 'How do you play it?' : 'Comment la jouer ?') + '</b><div class="row chopts" data-noi18n>' + ASKM.M.map(m => { const t = T(m); return '<button class="pri" data-mode="' + m.m + '"><b>' + t[0] + '</b> · ' + m.cost + ' mana' + (t[1] ? ' <small>' + t[1] + '</small>' : '') + '</button>'; }).join('') + '<button data-mode="no">' + (en ? 'Cancel' : 'Annuler') + '</button></div>'; }
-    else if (V.step === 'END') h = '<b>' + esc(V.players[V.winner].name) + ' gagne la partie !</b><div class="row">' + (ROGUE ? '<button class="pri" data-do="rogueEnd">Continuer l’aventure</button>' : '<button class="pri" data-do="rematch">Revanche</button>') + '</div>';
+    else if (V.step === 'END') h = '<b data-noi18n>' + (V.winner === me && mode !== 'solo' ? (LANG === 'en' ? 'You win the game!' : 'Tu gagnes la partie !') : esc(V.players[V.winner].name) + (LANG === 'en' ? ' wins the game!' : ' gagne la partie !')) + '</b><div class="row">' + (ROGUE ? '<button class="pri" data-do="rogueEnd">Continuer l’aventure</button>' : '<button class="pri" data-do="rematch">Revanche</button>') + '</div>';
     else if (V.step === 'SETUP_MANA') { const need = 3 - P.mana.length; h = r ? 'En attente de l’adversaire…' : (LANG === 'en' ? 'Setup: <b>' + (MOB() ? 'tap ' : 'click ') + need + ' cards</b> for your mana (' : 'Mise en place : <b>' + (MOB() ? 'touche ' + need + ' cartes' : 'clique ' + need + ' cartes de ta main') + '</b> pour ton mana (') + pick.size + '/' + need + ').<div class="row"><button class="pri" data-do="mana"' + (pick.size !== need ? ' disabled' : '') + '>Valider</button></div>'; }
     else if (V.step === 'EXPAND') h = r ? 'En attente de l’adversaire…' : (MOB() ? (LANG === 'en' ? '<b>A card into mana?</b><br><span class="note">optional: tap a card</span><div' : '<b>Une carte en mana ?</b><br><span class="note">facultatif : touche une carte</span><div') : 'Matin : <b>clique une carte de ta main</b> pour la mettre en mana (facultatif).<div') + ' class="row"><button class="pri" data-do="mana">' + (pick.size ? 'Mettre en mana' : 'Ne rien mettre') + '</button></div>';
     else if (V.pending && ['noon', 'dusk', 'night'].includes(V.pending)) h = r ? 'En attente de l’adversaire…' : ({ noon: 'Midi', dusk: 'Crépuscule', night: 'Nuit' })[V.pending] + ' : des effets sont à appliquer à la main.<div class="row"><button class="pri" data-do="ready">Continuer</button></div>';

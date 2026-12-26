@@ -1054,6 +1054,7 @@ body[data-foe=mini1] #game .zone.exp:not(.mine),body[data-foe=mini2] #game .zone
 /* ===== Salon et Aventure, passe du 26/12 ===== */
 input[type=radio],input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;padding:0;flex:none;accent-color:var(--acc);vertical-align:-4px}
 .pickseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:12px;padding:4px;border-radius:11px;background:#0002;border:1px solid var(--line)}
+.pickseg.seg3{grid-template-columns:1fr 1fr 1fr;margin:4px 0 0}#aiLvBox{margin-top:12px}.box:has(#soloAI:checked) .bothnote{display:none}.box:has(#soloBoth:checked) #aiLvBox{display:none}
 .pickseg label{position:relative;display:flex;align-items:center;justify-content:center;min-height:38px;padding:4px 8px;border-radius:8px;text-align:center;line-height:1.2;cursor:pointer;color:var(--mute)}
 .pickseg input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .pickseg label:has(input:checked){background:var(--soft);color:var(--ink);font-weight:600;box-shadow:0 1px 4px #0005}
@@ -1144,8 +1145,8 @@ body.rgon{overflow-x:clip}
 </div>
 <div class="box">
 <h2 class="lh2">S'entraîner seul</h2>
-<div class="pickseg"><label><input type="radio" name="soloMode" id="soloAI" checked><span>Contre l’ordinateur</span></label><label><input type="radio" name="soloMode" id="soloBoth"><span>Je joue les deux côtés</span></label></div><span class="lbl">Deck adverse</span><select id="sdeck" class="hidden"></select><div id="sdeckPick" class="scrollpick"></div><div class="row" style="margin-top:8px"><button id="bSolo" class="pri">Lancer la partie d'essai</button></div>
-<p class="note">En mode « les deux côtés », bascule avec « Changer de côté ».</p>
+<div class="pickseg"><label><input type="radio" name="soloMode" id="soloAI" checked><span>Contre l’ordinateur</span></label><label><input type="radio" name="soloMode" id="soloBoth"><span>Je joue les deux côtés</span></label></div><span class="lbl">Deck adverse</span><select id="sdeck" class="hidden"></select><div id="sdeckPick" class="scrollpick"></div><div id="aiLvBox"><span class="lbl">Niveau de l’ordinateur</span><div class="pickseg seg3"><label><input type="radio" name="ailv" value="0"><span>Facile</span></label><label><input type="radio" name="ailv" value="1" checked><span>Normal</span></label><label><input type="radio" name="ailv" value="2"><span>Difficile</span></label></div></div><div class="row" style="margin-top:8px"><button id="bSolo" class="pri">Lancer la partie d'essai</button></div>
+<p class="note bothnote">En mode « les deux côtés », bascule avec « Changer de côté ».</p>
 </div>
 </div>
 <div class="lcol">
@@ -1187,18 +1188,18 @@ body.rgon{overflow-x:clip}
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/i18n.js?v=1798250823"></script>
+<script src="js/i18n.js?v=1798258252"></script>
 <script src="js/uniques.js?v=1798250823"></script>
 <script src="js/dlg.js?v=1798246416"></script>
 <script src="js/cloud.js?v=1798246416"></script>
 <script src="js/formats.js?v=1795801233"></script>
 <script src="js/engine.js?v=1798250823"></script>
-<script src="js/ai.js?v=1798246945"></script>
+<script src="js/ai.js?v=1798258252"></script>
 <script src="js/net.js?v=1795785407"></script>
-<script src="js/rogue.js?v=1798250823"></script>
+<script src="js/rogue.js?v=1798258252"></script>
 <script src="js/lang.js?v=1798250823"></script>
 <script src="js/fx.js?v=1798241211"></script>
-<script src="js/play.js?v=1798250823"></script>
+<script src="js/play.js?v=1798258252"></script>
 <script>
 (function(){const b=document.body,t=document.getElementById('sideTab'),bg=document.getElementById('sideBg'),log=document.getElementById('log');
  t.onclick=()=>{b.classList.add('sideopen');t.classList.remove('new')};bg.onclick=()=>b.classList.remove('sideopen');
@@ -1269,7 +1270,7 @@ const EN=()=>{try{return localStorage.getItem('alt-bi-lang')==='en'}catch(e){ret
 function html(){return '<h2 style="margin:0 0 8px">🗡️ '+L('Aventure : les règles','Adventure: the rules')+'</h2>'+
  '<p>'+L('Une course en solo contre l’ordinateur, avec un deck qui grandit au fil des combats.','A solo run against the computer, with a deck that grows from fight to fight.')+'</p><ol>'+
  '<li>'+L('<b>Choisis ta faction</b> : tu pars avec son deck de départ officiel.','<b>Choose your faction</b>: you start with its official starter deck.')+'</li>'+
- '<li>'+L('<b>10 combats</b> d’affilée, contre des decks de départ d’autres factions, de plus en plus améliorés (rares, altérations). Mini-boss ★ aux combats 4 et 7, <b>boss</b> 👑 au 10e.','<b>10 fights</b> in a row, against other factions’ starter decks, upgraded more and more (rares, alterations). Mini-bosses ★ at fights 4 and 7, <b>boss</b> 👑 at the 10th.')+'</li>'+
+ '<li>'+L('<b>10 combats</b> d’affilée, contre des decks de départ d’autres factions, de plus en plus améliorés (rares, vraies uniques) et joués de mieux en mieux. Personne n’a d’avantage de départ. Mini-boss ★ aux combats 4 et 7, <b>boss</b> 👑 au 10e.','<b>10 fights</b> in a row, against other factions’ starter decks, upgraded more and more (rares, real uniques) and better and better played. Nobody gets a head start. Mini-bosses ★ at fights 4 and 7, <b>boss</b> 👑 at the 10th.')+'</li>'+
  '<li>'+L('Après chaque victoire :','After each win:')+'<ul>'+
  '<li>'+L('<b>Draft</b> : choisis 1 carte parmi 3 de ta faction (de plus en plus de rares au fil des combats) et ajoute-la au deck, sans limite d’exemplaires. Tu peux aussi passer.','<b>Draft</b>: pick 1 card out of 3 from your faction (more and more rares as you go) and add it to your deck, with no copy limit. You can also skip.')+'</li>'+
  '<li>'+L('<b>Amélioration</b> : passe une commune de ton deck en rare (1 choix parmi 3)…','<b>Upgrade</b>: turn one of your commons into its rare (1 choice out of 3)…')+'</li>'+

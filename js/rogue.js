@@ -4,7 +4,14 @@
   const $ = id => document.getElementById(id);
   const P = () => window.AltPlay;
   const KEY = 'alt-bi-rogue', FIGHTS = 10, LIVES = 3, MINI = [3, 6]; // mini-boss aux combats 4 et 7, boss au 10e
-  const BONUS = [{}, {}, { cards: 1 }, { mana: 1, cards: 1 }, { mana: 1 }, { cards: 2 }, { mana: 2 }, { mana: 1, cards: 2 }, { mana: 2, cards: 1 }, { mana: 2, cards: 2 }];
+// Adversaires (demande du 27 novembre : aucun avantage de départ dans l'aventure de base, il ne vient qu'avec la menace des talents).
+  // Les factions ne se valent pas aux mains de l'ordinateur (mesuré par simulation : Bravos gagne bien plus souvent), elles sont donc rangées
+  // de la plus facile à la plus dure, avec le niveau auquel l'ordinateur joue (0 Facile, 1 Normal, 2 Difficile, voir ai.js).
+  const FOES = [
+    ['AX0', 'MU0', 'LY0', 'YZ0'], ['AX0', 'MU0', 'LY0', 'YZ0'], ['LY1', 'YZ1', 'AX1', 'MU0'], ['OR0', 'AX2', 'MU1', 'LY2'], ['LY1', 'YZ1', 'AX1', 'MU1'],
+    ['AX1', 'YZ1', 'OR0', 'MU1'], ['BR0', 'OR0', 'MU2', 'YZ2'], ['AX1', 'MU1', 'YZ1', 'LY1', 'OR0'], ['AX2', 'MU2', 'YZ2', 'LY2', 'OR0'], ['BR0', 'OR1']];
+  // Rares et vraies uniques dans le deck adverse, combat par combat (1er : le deck de départ ; 1er mini-boss : 12 rares et 2 uniques ; boss : 12 uniques)
+  const TIER = { r: [0, 3, 6, 12, 10, 12, 15, 16, 18, 20], u: [0, 0, 0, 2, 2, 3, 5, 6, 8, 12] };
   const bonusTxt = b => [b.mana ? '+' + b.mana + ' ' + L(b.mana > 1 ? 'Orbes de mana' : 'Orbe de mana', b.mana > 1 ? 'Mana Orbs' : 'Mana Orb') : '', b.cards ? '+' + b.cards + ' ' + L(b.cards > 1 ? 'cartes en main' : 'carte en main', b.cards > 1 ? 'cards in hand' : 'card in hand') : ''].filter(Boolean).join(', ');
   const FAC = ['AX', 'BR', 'LY', 'MU', 'OR', 'YZ'];
   const FN = { AX: 'Axiom', BR: 'Bravos', LY: 'Lyra', MU: 'Muna', OR: 'Ordis', YZ: 'Yzmir' };
@@ -39,7 +46,13 @@
   const TBY = Object.fromEntries(TAL.map(t => [t.id, t]));
   const spentOf = alloc => TAL.reduce((s, t) => s + t.costs.slice(0, alloc[t.id] | 0).reduce((a, b) => a + b, 0), 0);
   const heatOf = spent => Math.floor(spent / 10); // 1 niveau de menace tous les 10 pièces dépensées
-  const heatTxt = h => h ? L('+' + (25 * h) + ' % de rares et d’altérations adverses', '+' + (25 * h) + '% enemy rares and alterations') + (Math.floor(h / 2) ? L(', +' + Math.floor(h / 2) + ' carte' + (Math.floor(h / 2) > 1 ? 's' : '') + ' en main adverse dès le combat 2', ', +' + Math.floor(h / 2) + ' enemy card' + (Math.floor(h / 2) > 1 ? 's' : '') + ' in hand from fight 2') : '') : L('aucune', 'none');
+  // Ce que la menace ajoute (mini-boss +1 mana, puis +1 carte, boss 3 cartes : demande du 27 novembre ; la suite est de moi) :
+  // 1 mini-boss et boss +1 mana · 2 +1 carte · 3 boss 3 cartes · 4 +25 % de rares et d'uniques · 5 +1 carte dès le 5e combat · 6 un niveau de jeu au-dessus · 8 +50 % · 10 +1 mana dès le 5e combat
+  const heatTxt = h => {
+    if (!h) return L('aucune', 'none');
+    const g = (m, c) => [m ? '+' + m + ' mana' : '', c ? '+' + c + ' ' + (c > 1 ? L('cartes', 'cards') : L('carte', 'card')) : ''].filter(Boolean).join(', '), one = g(1, h >= 2 ? 1 : 0), late = g(h >= 10 ? 1 : 0, h >= 5 ? 1 : 0);
+    return [h >= 3 ? L('mini-boss ', 'mini-bosses ') + one + ' · ' + L('boss ', 'boss ') + g(1, 3) : L('mini-boss et boss ', 'mini-bosses and boss ') + one, late && L('dès le 5e combat, ', 'from fight 5, ') + late + (h >= 5 ? L(' pour tous', ' for all') : ''), h >= 6 && L('adversaires un niveau au-dessus', 'opponents one level better'), h >= 4 && L('+' + (h >= 8 ? 50 : 25) + ' % de rares et d’uniques adverses', '+' + (h >= 8 ? 50 : 25) + '% enemy rares and uniques')].filter(Boolean).join(' · ');
+  };
   const T = (run, id) => ((run && run.t) || {})[id] | 0;
   const COIN = i => i === FIGHTS - 1 ? 3 : MINI.includes(i) ? 2 : 1;
   // Roue des factions (celle réglée sur le deckbuilder si elle existe)
@@ -100,22 +113,30 @@
   // ---- Decks ----
   function starter(f) { return P().STARTERS.find(s => s.id === 'starter-' + f); }
   function deckObj(run, d, name) { const uq = {}; for (const r in d.cards) if (run.uq[r]) uq[r] = run.uq[r]; return { hero: d.hero, cards: Object.assign({}, d.cards), name, uq }; }
-  function rareOf(R, ref, f) { const DB = P().DB, b = fam(ref); const opts = ['_R1', '_R2'].map(x => b + x).filter(r => DB[r] && (!f || DB[r].f === f || DB[r].h === f)); return opts.length ? pick(R, opts) : null; }
+  const rareIn = (r, f) => { const DB = P().DB, b = fam(r); return ['_R1', '_R2'].map(x => b + x).find(x => DB[x] && DB[x].f === f) || null; };
   function addCard(d, r, n = 1) { d.cards[r] = (d.cards[r] || 0) + n; }
   function delCard(d, r, n = 1) { d.cards[r] = (d.cards[r] || 0) - n; if (d.cards[r] <= 0) delete d.cards[r]; }
-  // Deck de l'adversaire : un deck de départ de plus en plus amélioré selon le combat (et la menace des talents)
-  function edge(run, i) { const b = Object.assign({}, BONUS[i] || {}), h = run.heat | 0; if (i >= 1 && Math.floor(h / 2)) b.cards = (b.cards || 0) + Math.floor(h / 2); return b; }
-  function enemyDeck(run, i) {
-    const R = rng(run.seed * 31 + i * 977), DB = P().DB;
-    const others = FAC.filter(f => f !== run.f), f = pick(R, others), st = starter(f);
-    const d = { hero: st.hero, cards: Object.assign({}, st.cards) };
-    const boss = i === FIGHTS - 1, mini = MINI.includes(i), hm = 1 + .25 * (run.heat | 0);
-    // Paliers : combats 1-3 faciles, mini-boss (4), 5-6, mini-boss (7), 8-9, boss (10)
-    const ups = Math.round(([0, 2, 3, 7, 6, 8, 11, 10, 12, 16][i] || 0) * hm), alts = Math.round(([0, 0, 1, 3, 2, 3, 6, 5, 7, 12][i] || 0) * hm);
-    for (let k = 0; k < ups; k++) { const commons = Object.keys(d.cards).filter(r => /_C$/.test(r) && DB[r].t !== 'HERO'); if (!commons.length) break; const r = pick(R, commons), up = rareOf(R, r, f); if (!up) continue; delCard(d, r); addCard(d, up); }
-    for (let k = 0; k < alts; k++) { const pool = Object.keys(d.cards).filter(r => !DB[r].u && DB[r].t !== 'HERO'); if (!pool.length) break; const r = pick(R, pool), ok = ALT.filter(a => a.ok(DB[r]) && (!a.rare || boss || mini || R() < .3)); if (!ok.length) continue; const nr = alterCard(run, r, wpick(R, ok)); if (nr) { delCard(d, r); addCard(d, nr); } }
-    // Avantage de départ (mesuré par simulations IA contre IA : +2 mana ≈ −20 pts de victoire, +2 cartes ≈ −15 pts)
-    return { d, f, boss, mini, bonus: edge(run, i) };
+  // Avantage de départ de l'adversaire : seulement avec la menace
+  function edge(run, i) { const h = run.heat | 0, boss = i === FIGHTS - 1, big = boss || MINI.includes(i), late = i >= 4, b = {}; const m = (big && h >= 1 ? 1 : 0) + (late && h >= 10 ? 1 : 0), c = (boss && h >= 3 ? 3 : big && h >= 2 ? 1 : 0) + (late && h >= 5 ? 1 : 0); if (m) b.mana = m; if (c) b.cards = c; return b; }
+  // Qui attend à ce combat : faction et niveau, tirés avec la graine de l'aventure, jamais ma faction ni deux fois de suite la même
+  function foeOf(run, i) {
+    let last = '', x = null;
+    for (let k = 0; k <= i; k++) { const R = rng(run.seed * 31 + k * 977), A = FOES[k].filter(z => z.slice(0, 2) !== run.f), B = A.filter(z => z.slice(0, 2) !== last); x = pick(R, B.length ? B : A.length ? A : FOES[k]); last = x.slice(0, 2); }
+    return { f: last, lv: Math.min(2, +x[2] + ((run.heat | 0) >= 6 ? 1 : 0)) };
+  }
+  // Son deck : le deck de départ de sa faction, avec de plus en plus de rares et de vraies uniques (celles de la banque du site)
+  async function enemyDeck(run, i) {
+    const R = rng(run.seed * 53 + i * 1409), DB = P().DB, w = foeOf(run, i), f = w.f, st = starter(f), d = { hero: st.hero, cards: Object.assign({}, st.cards) }, uq = {};
+    const boss = i === FIGHTS - 1, mini = MINI.includes(i), h = run.heat | 0, hm = h >= 8 ? 1.5 : h >= 4 ? 1.25 : 1, nr = Math.round(TIER.r[i] * hm), nu = Math.round(TIER.u[i] * hm);
+    for (let k = 0; k < nr; k++) { const L0 = Object.keys(d.cards).filter(r => /_C$/.test(r) && rareIn(r, f)); if (!L0.length) break; const r = pick(R, L0); delCard(d, r); addCard(d, rareIn(r, f)); }
+    for (let k = 0; k < nu; k++) {
+      const L0 = Object.keys(d.cards).filter(r => hasUq(DB[r]) && !DB[r].u); if (!L0.length) break; const r = pick(R, L0);
+      const U = window.AltUniques ? await AltUniques.bank(DB[fam(r) + '_R1'] || DB[r], f) : []; let u = null;
+      if (U.length) { u = AltUniques.sanitize(pick(R, U)); if (u) DB[u.r] = u; }
+      if (!u) { const ok = ALT.filter(a => a.ok(DB[r]) && (!a.rare || boss || mini)), nr2 = ok.length && alterCard(run, r, wpick(R, ok)); u = nr2 && DB[nr2]; }   // banque injoignable : une unique fabriquée, comme avant
+      if (u) { uq[u.r] = u; delCard(d, r); addCard(d, u.r); }
+    }
+    return { d, f, lv: w.lv, uq, boss, mini, bonus: edge(run, i) };
   }
 
   // ---- Récompenses ----
@@ -221,15 +242,16 @@
     if (t.smut) run.queue.push('smut');
     nextStep(run, true); save(run); screen();
   }
-  function fight() {
-    const run = load(); if (!run) return;
+  let FIGHTING = false;
+  async function fight() {
+    const run = load(); if (!run || FIGHTING) return; FIGHTING = true;
     for (const c of Object.values(run.uq)) P().DB[c.r] = c;
-    const e = enemyDeck(run, run.i);
-    const me = deckObj(run, run.deck, L('Mon deck', 'My deck')), foe = deckObj(run, e.d, FN[e.f]);
+    let e; try { e = await enemyDeck(run, run.i); } finally { FIGHTING = false; }
+    const me = deckObj(run, run.deck, L('Mon deck', 'My deck')), foe = { hero: e.d.hero, cards: e.d.cards, name: FN[e.f], uq: e.uq };
     save(run);
     const who = FN[e.f]; // les étoiles (mini-boss) ou la couronne (boss) s'affichent autour du nom
     $('rogue').classList.add('hidden'); document.body.dataset.foe = e.boss ? 'boss' : e.mini ? (run.i === MINI[0] ? 'mini1' : 'mini2') : ''; document.body.dataset.foef = e.f;
-    P().start(me, foe, L('Toi', 'You'), who, won => after(won), e.bonus);
+    P().start(me, foe, L('Toi', 'You'), who, won => after(won), Object.assign({ lv: e.lv }, e.bonus));
   }
   // Après chaque combat, gagné ou perdu : draft puis amélioration. Les pièces ne viennent qu'avec une victoire.
   function after(won) {
@@ -400,5 +422,5 @@
     document.addEventListener('touchend', () => { clearTimeout(tm); if (lp) setTimeout(hideZ, 0); });
     document.addEventListener('click', e => { if (lp && e.target.closest && e.target.closest('#rogue')) { lp = false; e.stopPropagation(); e.preventDefault(); } }, true);
     document.addEventListener('scroll', hideZ, { passive: true }); }
-  window.AltRogue = { screen, _enemyDeck: enemyDeck, _after: after, _draftOffer: draftOffer, _upOffer: upOffer, _meta: { load: loadMeta, save: saveMeta, spentOf, heatOf } };
+  window.AltRogue = { screen, _enemyDeck: enemyDeck, _foeOf: foeOf, _after: after, _draftOffer: draftOffer, _upOffer: upOffer, _meta: { load: loadMeta, save: saveMeta, spentOf, heatOf } };
 })();
