@@ -26,7 +26,7 @@
   function deckList() {
     const all = store.get('alt-bi-decks', {});
     const mine = decks().map(([k, v]) => ({ id: k, name: v.name || 'Sans nom', hero: v.hero, sec: v.sec || '', n: Object.values(v.cards || {}).reduce((a, b) => a + b, 0) + (v.uniques || []).length, g: 'Mes decks' }));
-    const st = STARTERS.map(s => ({ id: s.id, name: s.name, hero: s.hero, sec: '', n: 39, g: 'Decks de départ officiels' }));
+    const st = STARTERS.map(s => ({ id: s.id, name: DB[s.hero] ? FN[DB[s.hero].f] : s.name, hero: s.hero, sec: '', n: 39, g: 'Decks de départ officiels', st: 1 }));
     return mine.concat(st);
   }
   function dot(f) { return '<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:' + FC[f] + ';flex:none"></span>'; }
@@ -35,7 +35,7 @@
     return '<div class="dtiles">' + L.map(d => {
       const f = DB[d.hero] ? DB[d.hero].f : null, f2 = d.sec && FC[d.sec] ? d.sec : f; const head = d.g !== g ? '<span class="lbl dtl">' + esc(d.g) + '</span>' : ''; g = d.g;
       const on = d.id === cur, c1 = FC[f] || '#666', c2 = FC[f2] || c1;
-      return head + '<button type="button" class="dtile' + (on ? ' on' : '') + '" data-pick="' + esc(selId) + '" data-val="' + esc(d.id) + '" style="--c1:' + c1 + ';--c2:' + c2 + '">' +
+      return head + '<button type="button" class="dtile' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-pick="' + esc(selId) + '" data-val="' + esc(d.id) + '" style="--c1:' + c1 + ';--c2:' + c2 + '">' +
         (d.hero ? '<span class="dtart" style="background-image:url(\'' + esc(IMG(d.hero)) + '\')"></span>' : '') +
         '<span class="dttx"><b>' + esc(d.name) + '</b><span class="dtsub">' + (f ? dot(f) : '') + (d.sec && FC[d.sec] ? dot(d.sec) : '') + ' ' + esc(NM(DB[d.hero])) + '</span><span class="dtn">' + d.n + ' cartes</span>' + fmtChips(d.id) + '</span>' +
         (d.g === 'Mes decks' ? '<span class="pdel" data-del="' + esc(d.id) + '" title="Supprimer ce deck" role="button">🗑</span>' : '') + '</button>';
@@ -83,7 +83,7 @@
     document.addEventListener('click', async e => {
       const del = e.target.closest('[data-del]');
       if (del) { e.stopPropagation(); const id = del.dataset.del, all = store.get('alt-bi-decks', {}), d = all[id]; if (!d) return;
-        if (!confirm('Supprimer le deck « ' + (d.name || 'Sans nom') + ' » ? C’est définitif.')) return;
+        if (!await AltAsk.yes('Supprimer le deck « ' + (d.name || 'Sans nom') + ' » ? C’est définitif.', 'Delete the deck “' + (d.name || 'Untitled') + '”? This cannot be undone.', ['Supprimer', 'Delete'], 1)) return;
         delete all[id]; store.set('alt-bi-decks', all); DELETED.add(id);
         try { const C = window.AltCloud; if (C && C.user && C.user()) await C.db().collection('decks').doc(id).delete(); } catch (x) { }
         for (const k of ['pdeck', 'sdeck']) if ($(k) && $(k).value === id) $(k).value = '';
@@ -94,7 +94,7 @@
     $('deckNote').textContent = decks().length ? '' : 'Pas encore de deck perso sur ce navigateur : joue avec un deck de départ officiel, ou crée le tien dans le deckbuilder.';
     $('pname').oninput = () => store.set('alt-bi-name', $('pname').value);
     $('pdeck').onchange = () => store.set('alt-bi-lastdeck', $('pdeck').value);
-    $('bHost').onclick = startHost; $('bJoin').onclick = () => startJoin($('jcode').value.trim());
+    $('bHost').onclick = startHost; $('bJoin').onclick = () => startJoin($('jcode').value.trim()); $('jcode').onkeydown = e => { if (e.key === 'Enter') $('bJoin').click(); };
     $('bSolo').onclick = startSolo;
     const q = new URLSearchParams(location.search).get('join'); if (q) $('jcode').value = q;
     bindGame();
@@ -111,7 +111,7 @@
       if (u) { af.innerHTML = '<button id="acOut">Se déconnecter</button>'; $('acOut').onclick = async () => { await C.signOut(); location.reload(); }; }
       else {
         af.innerHTML = '<div style="display:grid;gap:6px"><input id="acMail" type="email" autocomplete="email" placeholder="ton@email.fr"><div style="position:relative"><input id="acPwd" type="password" autocomplete="current-password" placeholder="Mot de passe (6 caractères min.)" style="width:100%;padding-right:44px"><button type="button" id="acEye" title="Afficher / masquer" style="position:absolute;right:4px;top:50%;transform:translateY(-50%);min-height:0;padding:2px 8px;border:none;background:none">👁</button></div><div class="row"><button class="pri" id="acIn">Se connecter</button><button id="acUp">Créer un compte</button></div><a href="#" id="acFg" style="font-size:13px">Mot de passe oublié ?</a></div><p class="note" id="acMsg">Une fois connecté, cet appareil reste connecté.</p>';
-        const _mw=()=>[$('acMail').value.trim(),$('acPwd').value];const _err=e=>{const m=(e&&e.message)||String(e);return /not confirmed/i.test(m)?'Ce compte n’est pas encore confirmé : désactive « Confirm email » dans Supabase, supprime le compte dans Users et recrée-le.':/invalid login/i.test(m)?'E-mail ou mot de passe incorrect (ou compte créé avant la désactivation de « Confirm email » : supprime-le dans Supabase → Users et recrée-le).':/already registered/i.test(m)?'Ce compte existe déjà : clique « Se connecter ».':/at least 6/i.test(m)?'Mot de passe trop court (6 caractères minimum).':m};$('acEye').onclick=()=>{const f=$('acPwd');f.type=f.type==='password'?'text':'password'};$('acFg').onclick=async(ev)=>{ev.preventDefault();const m=$('acMail').value.trim();if(!m){$('acMsg').textContent='Entre d’abord ton e-mail.';return}try{await C.resetPwd(m);$('acMsg').textContent='Si le compte existe, un e-mail de réinitialisation part (ça peut tarder ou finir en spam). Le lien te ramène ici pour choisir un nouveau mot de passe.'}catch(e){$('acMsg').textContent=_err(e)}};$('acIn').onclick=async()=>{const [m,w]=_mw();if(!m||!w){$('acMsg').textContent='Entre ton e-mail et ton mot de passe.';return}$('acMsg').textContent='Connexion…';try{await C.signInPwd(m,w);location.reload()}catch(e){$('acMsg').textContent=_err(e)}};$('acUp').onclick=async()=>{const [m,w]=_mw();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)){$('acMsg').textContent='Adresse e-mail invalide.';return}if((w||'').length<6){$('acMsg').textContent='Mot de passe trop court (6 caractères minimum).';return}$('acMsg').textContent='Création du compte…';try{await C.signUpPwd(m,w);location.reload()}catch(e){$('acMsg').textContent=_err(e)}};
+        const _mw=()=>[$('acMail').value.trim(),$('acPwd').value];const _err=e=>{const m=(e&&e.message)||String(e);return /not confirmed|confirm-mail/i.test(m)?'Compte créé, mais pas encore confirmé : ouvre l’e-mail reçu à l’inscription (regarde aussi les spams), puis connecte-toi.':/invalid login/i.test(m)?'E-mail ou mot de passe incorrect.':/rate limit|too many|security purposes/i.test(m)?'Trop d’essais d’affilée : attends une minute et réessaie.':/failed to fetch|network|load failed/i.test(m)?'Pas de connexion au serveur : vérifie ton réseau et réessaie.':/already registered/i.test(m)?'Ce compte existe déjà : clique « Se connecter ».':/at least 6/i.test(m)?'Mot de passe trop court (6 caractères minimum).':m};$('acPwd').onkeydown=ev=>{if(ev.key==='Enter')$('acIn').click()};$('acEye').onclick=()=>{const f=$('acPwd');f.type=f.type==='password'?'text':'password'};$('acFg').onclick=async(ev)=>{ev.preventDefault();const m=$('acMail').value.trim();if(!m){$('acMsg').textContent='Entre d’abord ton e-mail.';return}try{await C.resetPwd(m);$('acMsg').textContent='Si le compte existe, un e-mail de réinitialisation part (ça peut tarder ou finir en spam). Le lien te ramène ici pour choisir un nouveau mot de passe.'}catch(e){$('acMsg').textContent=_err(e)}};$('acIn').onclick=async()=>{const [m,w]=_mw();if(!m||!w){$('acMsg').textContent='Entre ton e-mail et ton mot de passe.';return}$('acMsg').textContent='Connexion…';try{await C.signInPwd(m,w);location.reload()}catch(e){$('acMsg').textContent=_err(e)}};$('acUp').onclick=async()=>{const [m,w]=_mw();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)){$('acMsg').textContent='Adresse e-mail invalide.';return}if((w||'').length<6){$('acMsg').textContent='Mot de passe trop court (6 caractères minimum).';return}$('acMsg').textContent='Création du compte…';try{await C.signUpPwd(m,w);location.reload()}catch(e){$('acMsg').textContent=_err(e)}};
       }
     }
     if (!u) return;
@@ -838,7 +838,7 @@
         else if (k === 'undo') { if (mode === 'guest') net.send({ type: 'undo' }); else { const e = undo(me); if (e) flash(e); push(); } }
         else if (k === 'mana') { const ids = [...pick]; pick = new Set(); dispatch({ type: 'toManaMany', ids }); }
         else if (k === 'rematch') rematch();
-        else if (k === 'rogueQuit') { if (!ROGUE || !confirm('Abandonner ce combat ? Il compte comme une défaite.')) return; const cb = ROGUE; ROGUE = null; mode = null; S = null; V = null; $('game').classList.add('hidden'); if (cb) cb(false); }
+        else if (k === 'rogueQuit') { if (!ROGUE) return; AltAsk.yes('Abandonner ce combat ? Il compte comme une défaite.', 'Give up this fight? It counts as a defeat.', ['Abandonner', 'Give up'], 1).then(ok => { const cb = ROGUE; if (!ok || !cb) return; ROGUE = null; mode = null; S = null; V = null; $('game').classList.add('hidden'); cb(false); }); }
         else if (k === 'rogueEnd') { const cb = ROGUE, w = V.winner === me; ROGUE = null; mode = null; S = null; V = null; $('game').classList.add('hidden'); if (cb) cb(w); }
         else if (k === 'cleanup') { const P = V.players[me]; dispatch({ type: 'cleanup', keepR: P.reserve.filter(x => !keep.R.has(x)), keepL: P.lm.filter(x => !keep.L.has(x)) }); keep = { R: new Set(), L: new Set() }; }
         else if (k === 'closeSide') { sideView = 'card'; renderSide(); }

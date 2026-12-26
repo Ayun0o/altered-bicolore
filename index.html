@@ -333,6 +333,26 @@ img[hidden],.heroimg[hidden]{display:none!important}
 .uqo .s0{background:linear-gradient(90deg,#76b62c 30%,#76b62cb0)}.uqo .s0::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M19%204C11%204%206%208.5%206%2014.5c0%201.2.3%202.3.7%203.2L4.5%2020l1.3%201.3%202.1-2.1c.9.5%202%20.8%203.3.8C17%2020%2020%2014%2019%204zm-8%2014c-.7%200-1.3-.1-1.9-.4l5.6-5.6-1.3-1.3-5.6%205.6c-.2-.5-.3-1.1-.3-1.8%200-4.4%203.5-8.1%2010.4-8.6C17.6%2012.6%2015%2018%2011%2018z%22/%3E%3C/svg%3E")}
 .uqo .s1{background:linear-gradient(90deg,#c08032 30%,#c08032b0)}.uqo .s1::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M9.5%205%203%2019h18l-5.5-8.5-2.6%203.9zm0%204%201.9%204-1.3%202H6z%22/%3E%3C/svg%3E")}
 .uqo .s2{background:linear-gradient(90deg,#3a76c6 30%,#3a76c6b0)}.uqo .s2::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M12%203s-6%206.7-6%2010.8a6%206%200%200%200%2012%200C18%209.7%2012%203%2012%203z%22/%3E%3C/svg%3E")}
+/* Téléphone : en-tête rangé, champs du deck lisibles, barre d'actions en bas de l'écran */
+.mbar{display:none}
+.setup .lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ministat{white-space:nowrap;min-height:30px}
+@media(max-width:700px){
+ .mbar{position:fixed;left:0;right:0;bottom:0;z-index:35;display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--panel) 90%,transparent);border-top:1px solid var(--line);backdrop-filter:blur(10px)}
+ .mbar button,.mbar .playcta{min-height:46px;margin:0;border-radius:12px;font-size:14.5px;font-weight:600;padding:4px 6px;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;text-align:center}
+ .mbar button{background:var(--panel);border:1px solid var(--line)}.mbar button b{font-size:13px;padding:1px 7px;border-radius:9px;background:light-dark(#dff0e2,#1d3322);color:var(--ok)}.mbar button b.bad{background:light-dark(#fbe4e2,#3d1f1d);color:var(--bad)}
+ .mbar .playcta:hover{transform:none}
+ body{padding-bottom:72px}#toTop,#viewDeck,#siteLink{display:none!important}
+ .top{gap:7px 6px}.top h1{margin-right:auto}.top .dcbtn{order:1;margin:0;padding:4px 10px;font-size:13px}.top .donate{order:2;margin:0;padding:4px 10px;font-size:13px}
+ .top .dpk{order:3;flex:1 1 170px;margin:0}.top .dpk>button{width:100%;max-width:none}.top #langBtn{order:4}.top #helpBtn{order:5}
+ .top #myDecks,.top #newDeck{flex:1 1 42%}.top #myDecks{order:6}.top #newDeck{order:7}
+ .dpkl{top:88px!important}
+ .sgrid>label:nth-child(2){grid-column:1/-1}.ministat{min-height:36px}
+ .lib.dvm .fbar,.lib.dvm .count{display:none}
+ /* Mon deck : − ×n + tient dans la carte, 🎨 passe dans le coin du haut */
+ .dvb{left:4%!important;right:4%!important;bottom:2.5%!important;justify-content:space-between;padding:2px;gap:0}.dvb b{padding:0;flex:1;text-align:center;font-size:13px}.dvb button{min-width:28px;min-height:28px;padding:0}
+ .dvb .artb{position:absolute;right:0;bottom:calc(100% + 3px);width:28px;height:26px;background:#000b;display:grid;place-items:center}
+ .fbar .ms{flex:1 1 calc(50% - 4px)}.fbar .ms>button{width:100%;max-width:none;min-height:36px}.fbar #fSort{flex:1 1 46%;min-height:36px}.fbar #facF button,.fbar #addU{min-height:36px}
+}
 </style>
 </head>
 <body>
@@ -347,6 +367,7 @@ img[hidden],.heroimg[hidden]{display:none!important}
 <a class="dcbtn" href="https://discord.gg/bcCPUVX22s" target="_blank" rel="noopener" title="Rejoindre le Discord">💬 Discord</a><a class="donate" id="donateLink" href="https://www.paypal.com/qrcodes/p2pqrc/6TLGEJPFGP2KY" target="_blank" rel="noopener" title="Soutenir le projet (facultatif)" hidden>☕ Soutenir</a><span class="sync" id="sync">Chargement…</span>
 <a id="siteLink" class="playcta" href="https://ayun0o.github.io/altered-bicolore/" target="_blank" rel="noopener" title="Aller sur la table de jeu avec ce deck">⚔️ Jouer</a>
 </header>
+<nav id="mbar" class="mbar"><button type="button" id="mbDeck"></button><button type="button" id="mbFil">🔎 Filtres</button><a id="mbPlay" class="playcta" href="play.html">⚔️ Jouer</a></nav>
 <div class="wrap">
 <dialog id="artDlg"><h3 style="margin:0 0 4px">🎨 <span id="artT"></span></h3><p class="note" style="margin:0 0 10px">Choisis l'illustration utilisée pour cette carte dans ce deck (et sur la table de jeu).</p><div id="artG" class="artg"></div><div class="row" style="margin-top:10px;justify-content:flex-end"><button id="artClose" type="button">Fermer</button></div></dialog>
 <main class="lib" id="libMain"><section id="gal" class="gal"></section>
@@ -432,7 +453,7 @@ img[hidden],.heroimg[hidden]{display:none!important}
 <div class="row" style="justify-content:flex-end"><button id="ioClose">Fermer</button><button id="ioOk" class="on"></button></div>
 </dialog>
 
-<script src="js/i18n.js"></script><script src="js/uniques.js"></script>
+<script src="js/i18n.js?v=1798246416"></script><script src="js/uniques.js?v=1795785407"></script><script src="js/dlg.js?v=1798246416"></script>
 <script>
 {
 const FN={AX:'Axiom',BR:'Bravos',LY:'Lyra',MU:'Muna',OR:'Ordis',YZ:'Yzmir'};
@@ -600,7 +621,9 @@ function artUrl(a){return 'https://cdn.alteredcore.org/cards/'+(EN()?'en':'fr')+
 function cleanArt(a){const o={};if(a&&typeof a==='object')for(const [k,v] of Object.entries(a))if(ARTRX.test(String(v))&&/^ALT_/.test(k))o[k]=String(v);return o}
 function imgFor(r,dk){const dd=dk||D();if(window.AltUniques&&dd&&dd.art&&dd.art[r])return Promise.resolve(artUrl(dd.art[r]));if(BY[r]&&BY[r].u)r=uqBase(r.replace(/_U_\d+$/,''),BY[r].f,BY);return bundle(r).then(b=>typeof b[r]==='string'&&/^[A-Za-z0-9+/=]+$/.test(b[r])?'data:image/webp;base64,'+b[r]:(window.AltUniques?'img/'+(EN()?'en':'fr')+'/'+r+'.webp':''))}
 function fillImgs(){document.querySelectorAll('img.art[data-r]:not([src])').forEach(im=>{const r=im.dataset.r;imgFor(r).then(u=>{if(u&&im.dataset.r===r)im.src=u})})}
-let DECKVIEW=false;
+let DECKVIEW=false,MBN=['',true];
+// Téléphone : barre du bas, sous le pouce (deck / filtres ou stats / jouer)
+function mbar(){const b=$('mbDeck');if(!b)return;const s=DECKVIEW&&!GAL;b.innerHTML=s?'<span>← Cartes</span>':'<span>🃏 Deck</span> <b class="'+(MBN[1]?'':'bad')+'">'+MBN[0]+'</b>';$('mbFil').textContent=s?'📊 Stats':'🔎 Filtres';$('libMain').classList.toggle('dvm',s)}
 function deckCards(){const d=D();if(!d)return[];const L=[];if(BY[d.hero])L.push(BY[d.hero]);for(const r of Object.keys(d.cards))if(BY[r]&&d.cards[r]>0)L.push(BY[r]);for(const u of d.uniques)if(u.r&&BY[u.r])L.push(BY[u.r]);return L}
 function regU(card){if(!card||typeof card!=='object'||!/_U_\d+$/.test(String(card.r||''))||!FAC.includes(card.f))return null;const c={...card,u:true,y:'U',v:'U',st:Array.isArray(card.st)?card.st:[],ste:Array.isArray(card.ste)?card.ste:[],p:Array.isArray(card.p)?card.p:['','','']};delete c._s;c._s=norm([c.n,c.en,c.x,c.e,c.xe,c.ee].join(' '));BY[c.r]=c;MYU[c.r]=c;return c}
 function saveU(){const o={};for(const [r,c] of Object.entries(MYU)){const x={...c};delete x._s;o[r]=x}try{localStorage.setItem('alt-bi-uniques',JSON.stringify(o))}catch(e){}if(db&&UID)myDecks().doc('_uniques').set({cards:o}).catch(()=>{})}
@@ -656,7 +679,7 @@ function deckGroups(L){const d=D(),cnt=c=>c.t==='HERO'?1:c.u?1:(d.cards[c.r]||0)
 function renderGrid(){renderFacChips();const L0=filtered(),L=DECKVIEW?L0.filter(c=>c.t==='HERO').concat(sorted(L0.filter(c=>c.t!=='HERO'))):sorted(L0),d=D(),hh=d&&BY[d.hero],only=$('onlyLegal').checked;
  const n=L.length+' carte'+(L.length>1?'s':'');
  $('count').textContent=!only?n+' (toutes factions)':!hh?'Commence par choisir ton héros : '+n:'Pool du deck : '+FN[hh.f]+' (principale)'+(d.sec?' + '+FN[d.sec]+' (secondaire)':'')+' · '+n;if(DECKVIEW){$('count').textContent='';shown=999}else if(onlyU()){$('count').innerHTML=L.length+' unique'+(L.length>1?'s':'')+' dans ta collection · <button id="uNewBtn" class="on" style="min-height:0;padding:3px 10px">＋ Ajouter / scanner un unique</button>';setTimeout(()=>{const x=$('uNewBtn');if(x)x.onclick=()=>$('addU').click()},0)}
- LIM=lims();$('grid').classList.toggle('lite',!$('showTxt').checked);$('grid').classList.toggle('dv',DECKVIEW);$('dlist').classList.toggle('dvhide',DECKVIEW);const HP=!DECKVIEW&&!onlyU()&&only&&!hh;$('grid').classList.toggle('hp',HP);$('grid').innerHTML=DECKVIEW?deckGroups(L):HP?heroGroups(L):L.slice(0,shown).map(cardHtml).join('');LIM=null;$('viewDeck').classList.toggle('on',DECKVIEW);$('viewDeck').textContent=DECKVIEW?'← Retour aux cartes':'🃏 Voir mon deck';$('more').style.display=!HP&&L.length>shown?'block':'none';fillImgs()}
+ LIM=lims();$('grid').classList.toggle('lite',!$('showTxt').checked);$('grid').classList.toggle('dv',DECKVIEW);$('dlist').classList.toggle('dvhide',DECKVIEW);const HP=!DECKVIEW&&!onlyU()&&only&&!hh;$('grid').classList.toggle('hp',HP);$('grid').innerHTML=DECKVIEW?deckGroups(L):HP?heroGroups(L):L.slice(0,shown).map(cardHtml).join('');LIM=null;$('viewDeck').classList.toggle('on',DECKVIEW);mbar();$('viewDeck').textContent=DECKVIEW?'← Retour aux cartes':'🃏 Voir mon deck';$('more').style.display=!HP&&L.length>shown?'block':'none';fillImgs()}
 
 let RULESOPEN=false;
 function renderDeck(){
@@ -669,7 +692,7 @@ function renderDeck(){
  $('dSec').innerHTML='<option value="">'+(fm==='bi'?'Choisir…':'Aucune (mono)')+'</option>'+FAC.filter(f=>f!==P).map(f=>'<option value="'+f+'"'+(f===d.sec?' selected':'')+(nb.includes(f)?'':' disabled')+'>'+FN[f]+(nb.includes(f)?'':' (pas voisine)')+'</option>').join('');
  const A=analyse(d);
  $('status').innerHTML='<div class="status '+(A.ok?'ok':'bad')+'">'+(A.ok?'Deck valide':'Deck pas encore valide')+'</div>';
- const nbad=A.R.filter(x=>!x.ok).length;const ms=$('miniStat');ms.className='ministat '+(A.ok?'ok':'bad');ms.textContent=fmName(FM(d))+' · '+(A.ok?'Valide':nbad+' règle'+(nbad>1?'s':'')+' à revoir')+' · '+A.total+'/'+(A.need||fmt.deck)+' cartes';
+ const nbad=A.R.filter(x=>!x.ok).length;const ms=$('miniStat');ms.className='ministat '+(A.ok?'ok':'bad');{const nb=A.total+'/'+(A.need||fmt.deck);ms.textContent=A.ok?'✓ Valide · '+nb:nb+' · à revoir';ms.title=A.ok?'':nbad+' règle'+(nbad>1?'s':'')+' à revoir'}MBN=[A.total+'/'+(A.need||fmt.deck),A.ok];mbar();
  $('asideTitle').textContent=d.name||'Mon deck';
  {const P0=BY[d.hero]?.f,S0=d.sec||P0,R=document.documentElement;if(P0){R.style.setProperty('--pc','var(--'+P0+')');R.style.setProperty('--sc','var(--'+S0+')');R.classList.add('themed')}else R.classList.remove('themed');
   const sb=$('setBg');if(sb.dataset.r!==(d.hero||'')){sb.dataset.r=d.hero||'';sb.style.backgroundImage='';if(d.hero)imgFor(d.hero).then(u=>{if(u&&sb.dataset.r===d.hero)sb.style.backgroundImage='url("'+u+'")'})}}
@@ -680,7 +703,7 @@ function renderDeck(){
  let h='';for(const t of ['CHARACTER','SPELL','LANDMARK_PERMANENT','EXPEDITION_PERMANENT','PERMANENT']){const g=groups[t];if(!g)continue;const cv=x=>parseInt(String(x.c).replace(/#/g,''),10)||0;g.sort((a,b)=>cv(a[0])-cv(b[0])||a[0].n.localeCompare(b[0].n));
   h+='<h3>'+TYL(t)+' ('+g.reduce((s,x)=>s+x[1],0)+')</h3>'+g.map(([c,n])=>'<div class="li"><span class="fd" style="background:var(--'+c.f+')" title="'+esc(FN[c.f])+'"></span><span data-pv="'+esc(c.r)+'" style="cursor:zoom-in">'+cst(c.c)+' · '+esc(NM(c))+' <span class="x">'+(c.y==='R'?'R':'C')+(A.overNames.has(norm(c.n))?' · trop d\'exemplaires':'')+'</span></span><span>×'+n+'</span><span><button data-rm="'+esc(c.r)+'">−</button><button data-add="'+esc(c.r)+'">+</button></span></div>').join('')}
  if(d.uniques.length)h+='<h3>Uniques ('+d.uniques.length+')</h3>'+d.uniques.map((u,i)=>'<div class="li"><span class="fd" style="background:var(--'+esc(u.f)+')"></span><span>'+esc(u.n)+' <span class="x">unique</span></span><span>×1</span><span><button data-urm="'+i+'">−</button></span></div>').join('');
- $('siteLink').href=SITEB+'play.html?deck='+deckCode(d);$('webLink').href=webHref(d);
+ $('siteLink').href=$('mbPlay').href=SITEB+'play.html?deck='+deckCode(d);$('webLink').href=webHref(d);
  $('dlist').innerHTML=h||'<p class="note">Choisis un héros, puis ajoute des cartes avec le bouton +.</p>';$('dlist').classList.toggle('dvhide',DECKVIEW);
 }
 function dots(d){const P=BY[d.hero]?.f;return '<span class="dpd">'+([P,d.sec].filter(Boolean).map(f=>'<i style="background:var(--'+f+')" title="'+esc(FN[f])+'"></i>').join('')||'<i class="no"></i>')+'</span>'}
@@ -696,7 +719,7 @@ function artBtn(c){return window.AltUniques&&ALTS[c.r]?'<button class="artb" dat
 function openArt(r){const d=D(),c=BY[r];if(!d||!c)return;const L=[''].concat(ALTS[r]||[]),curA=(d.art||{})[r]||'';
  $('artT').textContent=NM(c);$('artG').innerHTML=L.map(a=>'<button type="button" class="artopt'+(a===curA?' on':'')+'" data-artpick="'+esc(a)+'"><img alt="" data-ar="'+esc(a)+'"><span>'+(a?esc(ALTSET[a.split('_')[1]]||a.split('_')[1]):(EN()?'Original':'Originale'))+'</span></button>').join('');
  $('artG').dataset.r=r;$('artG').querySelectorAll('img[data-ar]').forEach(im=>{const a=im.dataset.ar;if(a)im.src=artUrl(a);else{const dd={...d,art:{}};imgFor(r,dd).then(u=>{if(u)im.src=u})}});$('artDlg').showModal()}
-function galOff(){if(!GAL)return;GAL=false;$('libMain').classList.remove('galmode');$('myDecks').classList.remove('on')}
+function galOff(){if(!GAL)return;GAL=false;setTimeout(mbar);$('libMain').classList.remove('galmode');$('myDecks').classList.remove('on')}
 function renderGal(){const ids=Object.keys(decks).sort((a,b)=>(decks[b].updated||0)-(decks[a].updated||0)),col=f=>f?'var(--'+f+')':'#777';
  $('gal').innerHTML='<h2 class="galh">'+(EN()?'My decks':'Mes decks')+' <span class="dvn">'+ids.length+'</span></h2><div class="gtiles">'+ids.map(id=>{const d=decks[id],h=BY[d.hero],f=h&&h.f,f2=d.sec||f,A=analyse(d);
   const n=Object.values(d.cards||{}).reduce((a,b)=>a+(+b||0),0)+(d.uniques||[]).length;
@@ -707,7 +730,7 @@ function renderGal(){const ids=Object.keys(decks).sort((a,b)=>(decks[b].updated|
  $('gal').querySelectorAll('[data-gh]').forEach(el=>{const r=el.dataset.gh,dk=decks[el.closest('[data-open]').dataset.open];if(r)imgFor(r,dk).then(u=>{if(u)el.style.backgroundImage='url("'+u+'")'})})}
 $('artClose').onclick=()=>$('artDlg').close();
 $('artG').addEventListener('click',e=>{const b=e.target.closest('[data-artpick]');if(!b)return;const d=D(),r=$('artG').dataset.r,a=b.dataset.artpick;d.art=d.art||{};if(a)d.art[r]=a;else delete d.art[r];touch();$('artDlg').close();document.querySelectorAll('img.art[data-r="'+r+'"]').forEach(im=>im.removeAttribute('src'));renderAll()});
-$('myDecks').onclick=()=>{if(GAL){galOff();return}GAL=true;$('libMain').classList.add('galmode');$('myDecks').classList.add('on');renderGal();window.scrollTo({top:0})};
+$('myDecks').onclick=()=>{if(GAL){galOff();return}GAL=true;mbar();$('libMain').classList.add('galmode');$('myDecks').classList.add('on');renderGal();window.scrollTo({top:0})};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-gdel]');if(!g||!g.closest('#gal'))return;e.stopPropagation();e.preventDefault();
  if(!g.classList.contains('arm')){document.querySelectorAll('#gal .gdel.arm').forEach(x=>{x.classList.remove('arm');x.textContent='🗑'});g.classList.add('arm');g.textContent=EN()?'Delete?':'Supprimer ?';setTimeout(()=>{if(g.isConnected){g.classList.remove('arm');g.textContent='🗑'}},4000);return}
  const id=g.dataset.gdel;delete decks[id];dirty.add(id);if(!Object.keys(decks).length){const n='d'+Date.now().toString(36);decks[n]=newDeckObj('Mon premier deck');dirty.add(n)}if(!decks[cur])cur=Object.keys(decks)[0];touch();renderSel();renderDeck();renderDots();renderGal()},true);
@@ -724,7 +747,7 @@ async function flush(){if(!db){$('saveNote').textContent='Enregistré dans ce na
 
 document.addEventListener('click',e=>{const hz=e.target.closest('.hz');const im=hz?hz.parentNode.querySelector('img.art'):e.target.closest('img.art');if(im){$('zoomImg').src=im.src;$('zoomImg').alt=im.alt;$('zoom').showModal();return}if(e.target.closest('#zoom')){$('zoom').close();return}const pv=e.target.closest('[data-pv]');if(pv&&!e.target.closest('button')){$('zoomImg').removeAttribute('src');imgFor(pv.dataset.pv).then(u=>{if(u)$('zoomImg').src=u});$('zoomImg').alt='';$('zoom').showModal();return}const b=e.target.closest('button');if(!b)return;const d=D();if(b.dataset.art){openArt(b.dataset.art);return}if(b.dataset.curve){CURVE=CURVE==='rc'?'c':'rc';renderDeck();return}
  if(b.dataset.uadd){const c=BY[b.dataset.uadd];if(c&&!d.uniques.some(u=>u.r===c.r)){{const x={...c};delete x._s;d.uniques.push({n:c.n,f:c.f,r:c.r,card:x})};touch();renderDeck();renderGrid()}return}
- if(b.dataset.udel){const r=b.dataset.udel;if(Object.values(decks).some(k=>(k.uniques||[]).some(u=>u.r===r))){alert('Cet unique est encore dans un deck : retire-le du deck d\'abord.');return}if(confirm('Retirer cet unique de ta collection ?')){delete MYU[r];saveU();renderGrid()}return}
+ if(b.dataset.udel){const r=b.dataset.udel;if(Object.values(decks).some(k=>(k.uniques||[]).some(u=>u.r===r))){AltAsk.say('Cet unique est encore dans un deck : retire-le du deck d’abord.','This unique is still in a deck: remove it from the deck first.');return}AltAsk.yes('Retirer cet unique de ta collection ?','Remove this unique from your collection?',['Retirer','Remove']).then(ok=>{if(ok){delete MYU[r];saveU();renderGrid()}});return}
  if(b.dataset.urmr){const i=d.uniques.findIndex(u=>u.r===b.dataset.urmr);if(i>=0){d.uniques.splice(i,1);touch();renderDeck();renderGrid()}return}
  if(b.dataset.add){const c=BY[b.dataset.add];if(!canAdd(c))return;d.cards[c.r]=(d.cards[c.r]||0)+1;touch();renderDeck();renderGrid()}
  else if(b.dataset.rm){const r=b.dataset.rm;if(d.cards[r]){d.cards[r]--;if(!d.cards[r])delete d.cards[r]}touch();renderDeck();renderGrid()}
@@ -742,6 +765,8 @@ function makeDeck(name,base){const id='d'+Date.now().toString(36)+Math.random().
 $('newCancel').onclick=()=>$('newDlg').close();
 $('newList').addEventListener('click',e=>{const b=e.target.closest('[data-start]');if(!b)return;const k=b.dataset.start;$('newDlg').close();if(k==='import'){makeDeck(EN()?'Imported deck':'Deck importé');setTimeout(()=>$('imp').click(),50);return}if(k==='empty')makeDeck('Nouveau deck');else{const s=STARTERS.find(x=>x.id===k);if(s)makeDeck('Mon deck '+(FN[BY[s.hero]?.f]||'')+' (base départ)',s)}});
 $('viewDeck').onclick=()=>{galOff();DECKVIEW=!DECKVIEW;shown=60;renderGrid();window.scrollTo({top:0,behavior:'smooth'})};
+$('mbDeck').onclick=()=>{if(GAL){galOff();DECKVIEW=true}else DECKVIEW=!DECKVIEW;shown=60;renderGrid();window.scrollTo({top:Math.max(0,$('grid').getBoundingClientRect().top+scrollY-10)})};
+$('mbFil').onclick=()=>{const v=DECKVIEW&&!GAL;if(GAL)galOff();(v?$('deckpanel'):$('fbar')).scrollIntoView({behavior:'smooth',block:'start'})};
 $('newDeck').onclick=()=>{$('newList').innerHTML='<button data-start="import" class="on" style="text-align:left"><b>📋 Importer une liste</b><br><span class="note" style="color:inherit;opacity:.85">Colle une liste copiée depuis altered.re, altered.gg ou ce site</span></button><button data-start="empty" style="text-align:left"><b>Deck vide</b><br><span class="note">Choisis ton héros et tes cartes toi-même</span></button>'+STARTERS.map(s=>{const f=BY[s.hero]?.f;return '<button data-start="'+esc(s.id)+'" style="display:flex;gap:8px;align-items:center;text-align:left"><span class="fd" style="width:14px;height:14px;background:var(--'+f+')"></span><span><b>'+esc(s.name)+'</b><br><span class="note">'+esc(FN[f]||'')+' · '+esc(NM(BY[s.hero]))+' · 39 cartes</span></span></button>'}).join('');$('newDlg').showModal()};
 $('newDeck').dataset.old='1';const _oldNew=()=>{const id='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);decks[id]=newDeckObj('Nouveau deck');cur=id;touch();renderAll();$('dName').focus();$('dName').select()};
 let delArm=false;$('del').onclick=()=>{if(!delArm){delArm=true;$('del').textContent='Confirmer la suppression';setTimeout(()=>{delArm=false;$('del').textContent='Supprimer'},4000);return}
@@ -769,7 +794,7 @@ $('imp').onclick=()=>{$('ioT').textContent='Importer une liste';$('ioTx').value=
   touch();renderAll();{const hf0=(BY[d.hero]||{}).f;for(const u of d.uniques){if(u.card||!u.r)continue;const fam=u.r.replace(/_U_\d+$/,'');if([fam+'_C',fam+'_R1',fam+'_R2'].some(x=>BY[x]&&BY[x].f===hf0))u.f=hf0}}const autoS=!d.sec;autoSec(d);touch();renderAll();
   $('ioNote').textContent=(miss?miss+' ligne(s) non reconnue(s). ':'Importé. ')+(uq?uq+' unique(s) ajoutée(s) avec les stats de la version commune ici. Sur la table de jeu (lien « Jouer »), leurs vraies stats et illustrations sont récupérées automatiquement, comme dans le deckbuilder en ligne (ayun0o.github.io/altered-bicolore).':'');if(uq&&window.AltUniques){$('ioNote').textContent+=' '+(EN()?'Fetching the uniques…':'Récupération des uniques…');fillUq().then(k=>{if(autoS){d.sec='';autoSec(d);touch();renderAll()}$('ioNote').textContent=(EN()?'Imported. ':'Importé. ')+(miss?miss+(EN()?' unknown line(s). ':' ligne(s) non reconnue(s). '):'')+(EN()?k+' of '+uq+' unique(s) found with their real stats and artwork.':k+' unique(s) sur '+uq+' retrouvée(s) avec leurs vraies stats et illustrations.')})}};$('ioDlg').showModal()};
 $('ioClose').onclick=()=>$('ioDlg').close();
-$('siteLink').addEventListener('click',()=>{$('siteLink').href=SITEB+'play.html?deck='+deckCode(D())});$('webLink').addEventListener('click',()=>{$('webLink').href=webHref(D())});
+$('siteLink').addEventListener('click',()=>{$('siteLink').href=SITEB+'play.html?deck='+deckCode(D())});$('mbPlay').addEventListener('click',()=>{$('mbPlay').href=SITEB+'play.html?deck='+deckCode(D())});$('webLink').addEventListener('click',()=>{$('webLink').href=webHref(D())});
 
 let uList=[],uScan=null;function uRender(){const q=norm($('uQ').value);const seen=new Set();uList=CARDS.filter(c=>c.t==='CHARACTER'&&c.y==='C'&&(!q||norm(c.n+' '+c.en).includes(q))).filter(c=>{const k=c.r.replace(/_C$/,'');if(seen.has(k))return false;seen.add(k);return true}).slice(0,80);$('uPick').innerHTML=uList.map((c,i)=>'<option value="'+i+'">'+esc(NM(c))+' — '+esc(FN[c.h]||'')+' · '+esc(SETN[c.s]||c.s)+'</option>').join('')}
 $('addU').onclick=()=>{const d=D(),P=BY[d.hero]?.f;$('uFac').innerHTML=FAC.map(f=>'<option value="'+f+'"'+(f===P?' selected':'')+'>'+FN[f]+'</option>').join('');$('uQ').value='';$('uRes').innerHTML='';uScan=null;$('uPhoto').value='';uRender();$('uDlg').showModal()};

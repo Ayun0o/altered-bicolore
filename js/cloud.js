@@ -12,7 +12,7 @@
     if (!root.supabase || !root.supabase.createClient) return null;
     sb = root.supabase.createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
     sb.auth.onAuthStateChange((ev, session) => {
-      if (ev === 'PASSWORD_RECOVERY') setTimeout(async () => { const np = prompt('Choisis ton nouveau mot de passe (6 caractères minimum) :'); if (np && np.length >= 6) { const r = await sb.auth.updateUser({ password: np }); alert(r.error ? 'Échec : ' + r.error.message : 'Mot de passe changé, tu es connecté.'); } }, 300); const u = session ? session.user : null; if ((u && u.id) !== (user && user.id)) { user = u; subs.forEach(f => { try { f(user); } catch (e) { } }); } });
+      if (ev === 'PASSWORD_RECOVERY') setTimeout(async () => { const np = await root.AltAsk.password('Choisis ton nouveau mot de passe (6 caractères minimum).', 'Choose your new password (6 characters minimum).', 6); if (np) { const r = await sb.auth.updateUser({ password: np }); await root.AltAsk.say(r.error ? 'Le mot de passe n’a pas pu être changé : redemande un lien « Mot de passe oublié ? » et réessaie.' : 'Mot de passe changé, tu es connecté.', r.error ? 'The password could not be changed: ask for a new “Forgot password?” link and try again.' : 'Password changed, you are signed in.'); } }, 300); const u = session ? session.user : null; if ((u && u.id) !== (user && user.id)) { user = u; subs.forEach(f => { try { f(user); } catch (e) { } }); } });
     return sb;
   }
   async function init() {
@@ -38,7 +38,7 @@
   async function signUpPwd(email, password) {
     const c = client(); if (!c) throw new Error('Module de connexion indisponible.');
     const r = await c.auth.signUp({ email, password }); if (r.error) throw r.error;
-    if (!r.data.session) { const s = await c.auth.signInWithPassword({ email, password }); if (s.error) throw new Error('Compte créé, mais la confirmation par e-mail est activée dans Supabase : désactive « Confirm email ».'); }
+    if (!r.data.session) { const s = await c.auth.signInWithPassword({ email, password }); if (s.error) throw new Error('confirm-mail'); }
   }
   async function resetPwd(email) {
     const c = client(); if (!c) throw new Error('Module de connexion indisponible.');

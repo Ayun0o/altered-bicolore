@@ -2,16 +2,15 @@
 
 Outil de deckbuilding non officiel pour **Altered TCG**, avec un format maison « bicolore » (une faction principale + une faction voisine sur la roue).
 
-- 1 965 cartes des 6 sets (communes et rares, hors uniques), en français et en anglais
-- Vérification des règles du format en direct (réglables via « Format »)
-- Decks enregistrés dans le navigateur, partage par copier/coller de la liste
+- 2 277 cartes des 7 sets (héros, communes, rares et exaltées, hors uniques), en français et en anglais
+- Vérification des règles du format en direct
+- Decks enregistrés dans le navigateur (et dans le compte du joueur, facultatif), partage par copier/coller de la liste
 
-## Table de jeu en ligne (`play.html`)
+## Table de jeu (`play.html`)
 - Les 6 decks de départ officiels d'Au-delà des portes sont jouables directement
-- Partie à deux à distance (connexion directe entre navigateurs, via un code de partie), ou partie d'essai en solo
-- Automatique : mise en place, matin (pioche, mana), tours de l'après-midi, coûts en mana, Crépuscule (calcul des terrains et avancées), Nuit (repos, limites de réserve et de repères), victoire et Arène
-- Mots-clés automatiques : Fugace (depuis la réserve), Ancré, Endormi, Éternel, Gigantesque, Défenseur, Aguerri, Recharge
-- Effets des cartes : appliqués à la main avec les boutons de chaque carte (boost, statuts, déplacements, jetons, ravitaillement…)
+- Partie à deux à distance (connexion directe entre navigateurs, avec un code), contre l'ordinateur, ou des deux côtés
+- Aventure : dix combats de plus en plus durs, un deck qui grandit, des talents
+- Règles : le moteur (`js/engine.js`) lit le texte anglais de chaque carte et applique ses effets tout seul ; quand un choix revient au joueur, la table le lui demande
 
 ## Format bicolore (v1)
 - Mono : règles officielles, 15 rares, 3 uniques

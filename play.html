@@ -1029,6 +1029,82 @@ body[data-foe=mini1] #game .zone.exp:not(.mine),body[data-foe=mini2] #game .zone
  #pickBox .c{width:min(calc((100vw - 48px)/var(--co,2)),calc((100dvh - 72px - var(--prh,54px))/var(--ro,2)/1.3944 - 6px))}
 }
 @media(min-width:901px){#prompt .chm{display:none}}
+/* Compteurs du héros : au-dessus du jeton de passe, jamais dessous */
+.herowrap .c .bd{left:0;right:0;bottom:31%;justify-content:center}.herowrap .c .bd b{white-space:nowrap;border-radius:999px;padding:1px 7px;box-shadow:0 0 0 1.5px #d9b25a;font-weight:700}
+@media(max-width:900px){.herowrap .c .bd b{font-size:9.5px;padding:0 5px}}
+
+/* Téléphone couché : on ne voit plus ses propres expéditions, mieux vaut le dire */
+.rotmsg{display:none}
+@media(orientation:landscape) and (max-height:430px) and (pointer:coarse){
+ #game:not(.hidden)~.rotmsg{position:fixed;inset:0;z-index:500;display:grid;place-items:center;text-align:center;background:#12151bf5;color:#ece9e4}
+ body.rotok .rotmsg{display:none!important}
+}
+.rotmsg b{display:block;font:600 22px/1.2 Spectral,Georgia,serif;margin:10px 0 4px}.rotmsg p{margin:0 0 14px;color:#b9b5ad}.rotmsg button{min-height:42px;padding:6px 16px;background:#ffffff14;border-color:#ffffff33}
+.rotph{display:inline-block;width:34px;height:58px;border:3px solid #e8c46a;border-radius:8px;position:relative;animation:rotph 2.6s ease-in-out infinite}
+.rotph::after{content:"";position:absolute;left:50%;bottom:3px;width:10px;height:2px;margin-left:-5px;background:#e8c46a;border-radius:2px}
+@keyframes rotph{0%,20%{transform:rotate(-90deg)}60%,100%{transform:none}}
+@media(prefers-reduced-motion:reduce){.rotph{animation:none}}
+
+/* ===== Salon et Aventure, passe du 26/12 ===== */
+input[type=radio],input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;padding:0;flex:none;accent-color:var(--acc);vertical-align:-4px}
+.pickseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:12px;padding:4px;border-radius:11px;background:#0002;border:1px solid var(--line)}
+.pickseg label{position:relative;display:flex;align-items:center;justify-content:center;min-height:38px;padding:4px 8px;border-radius:8px;text-align:center;line-height:1.2;cursor:pointer;color:var(--mute)}
+.pickseg input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.pickseg label:has(input:checked){background:var(--soft);color:var(--ink);font-weight:600;box-shadow:0 1px 4px #0005}
+.pickseg label:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:1px}
+.dtiles .dtl:first-child{margin-top:0}
+#sdeckPick .dtfm{display:none}
+.dtile b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.2;padding-right:22px}
+@media(max-width:700px){
+ #lobby{margin:14px auto 28px;gap:10px}
+ .dtiles{grid-template-columns:1fr 1fr;gap:7px}
+ .dtile{min-height:84px;padding:8px 10px}
+ .dtile b{font-size:15px}.dtile .dtsub{font-size:12px;line-height:1.2}.dtile .dtn{display:none}
+ .dtfm{flex-wrap:nowrap;gap:2px}.dtfm i{font-size:9.5px;padding:0 3px;letter-spacing:-.1px}
+ .pickseg{grid-template-columns:1fr 1.18fr}.pickseg label{font-size:13px;padding:4px 4px}
+ .scrollpick{max-height:none;overflow:visible;padding-right:0}
+}
+/* Aventure : plus de bandes sombres à bords nets derrière le titre et les boutons */
+body.rgon{overflow-x:clip}
+#rogue .lhead{background:none}
+#rogue .lhead::before{content:"";position:absolute;z-index:-1;top:-12px;bottom:-12px;left:calc(50% - 50vw);width:100vw;pointer-events:none;background:linear-gradient(180deg,#0b1026f2 55%,#0b102600)}
+#rogue .rgbar{background:none;pointer-events:none}
+#rogue .rgbar button{pointer-events:auto;background:#1d2552;border-color:#ffffff38;box-shadow:0 4px 14px #0007}
+#rogue .rgbar button:hover:not(:disabled){background:#2a3470}
+#rogue .rgbg{background-position:center 34%}
+/* Factions : trois par ligne, illustration fondue sans couture */
+#rogue .rgfac{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#rogue .rgfac .rgfb{min-height:118px;padding:12px 14px;text-align:left;isolation:isolate;background:linear-gradient(115deg,color-mix(in srgb,var(--fc) 34%,#0d1130),#0d1130 85%)}
+#rogue .rgfac .rgfb::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--art) 60% 27%/106% auto no-repeat;-webkit-mask-image:linear-gradient(90deg,#0004 12%,#000 62%);mask-image:linear-gradient(90deg,#0004 12%,#000 62%);transition:transform .35s ease}
+#rogue .rgfac .rgfb::after{content:"";position:absolute;inset:40% 0 0;z-index:-1;background:linear-gradient(0deg,#0a0e2ae6,#0a0e2a00)}
+#rogue .rgfac .rgfb:hover::before{transform:scale(1.05)}
+#rogue .rgfac .rgfb b{color:color-mix(in srgb,var(--fc) 45%,#fff)!important}
+#rogue .rgfac .rgfb .small{line-height:1.25}
+@media(max-width:600px){
+ #rogue .rgfac{grid-template-columns:1fr 1fr;gap:8px}#rogue .rgfac .rgfb{min-height:98px;padding:9px 11px}
+ #rogue .rgfac .rgfb .small{font-size:12.5px}
+ /* Défaite : la précision passe sur sa ligne, les cœurs restent à droite */
+ #rogue .rgtop{flex-wrap:wrap;row-gap:0}#rogue .rgtop .rgkeep{order:9;flex-basis:100%}
+ #rogue .rgtrack{margin:6px 2px 8px}
+ #rogue .rgbox>p{margin:8px 0}
+ /* Draft : cartes en grand, deux puis une (ou deux et deux), sans faire défiler */
+ #rogue .rgdraft{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+ #rogue .rgdraft .rgoff{width:min(calc(50% - 4px),max(118px,calc((100svh - 324px)*.358)))}
+ #rogue .rgdraft .rgoffer{padding:3px;border-radius:11px}#rogue .rgdraft .rgoffer .rgc{max-width:none}
+ #rogue{display:flex;flex-direction:column;min-height:100svh}#rogue .rgwrap{flex:1;display:flex;flex-direction:column;width:100%}
+ #rogue .rgbar{margin-top:auto;padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+ #rogue .rgbar button,#rogue .rgbarr button{padding:8px 9px;font-size:13.5px;min-height:42px}#rogue .rgbarr{flex:1;justify-content:flex-end}
+ /* Entre deux combats : le gros bouton sous le pouce */
+ #rogue .rgbox:has(>.rgmain){flex:1;display:flex;flex-direction:column}
+ #rogue .rgmain{display:grid;grid-template-columns:1fr 1fr;margin-top:auto;padding-top:14px}#rogue .rgmain .pri{grid-column:1/-1;order:9;min-height:54px;font-size:18px}#rogue .rgmain button{margin:0!important;min-height:44px;font-size:13.5px;padding:6px 8px}
+ #rogue .rgmain .pri{font-size:18px}
+ /* Organiseur : héros et nom côte à côte */
+ #rogue .rgorgh .rghero{width:96px}#rogue .rgorgh>div:nth-child(2){flex:1 1 0;min-width:0}
+ /* « Terminé » : en bas, sous le pouce, dès que le bouton près du héros sort de l'écran */
+ #rogue .lact{position:fixed;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:30}#rogue .lact button{min-height:48px;padding:8px 18px;font-size:15.5px;box-shadow:0 6px 20px #000a}#rogue .lact.off{display:none}
+ #rogue .rgorg{padding-bottom:76px}
+ #rogue .rgorgh h2{font-size:21px}#rogue .rgorgh .rgobig{align-self:stretch;font-size:14.5px;padding:8px 10px;margin-top:8px}
+}
 </style>
 </head>
 <body>
@@ -1052,7 +1128,7 @@ body[data-foe=mini1] #game .zone.exp:not(.mine),body[data-foe=mini2] #game .zone
 <button id="bSolo2" style="width:100%;margin-top:-4px">▶ Lancer une partie d'essai</button>
 <button id="bTuto" style="width:100%;margin-top:6px">🎓 Tutoriel : apprendre à jouer</button>
 <div class="row" style="margin-top:6px;gap:6px;flex-wrap:nowrap"><button data-rg="open" style="flex:1;min-width:0">🗡️ Aventure <span class="beta">bêta</span></button><button id="rgHelp" class="helpq" type="button" title="Règles de l’Aventure" aria-label="Règles de l’Aventure">?</button></div>
-<p class="note">La plupart des effets des cartes s'appliquent tout seuls ; les rares effets situationnels se règlent avec les boutons de chaque carte.</p>
+<p class="note">Les effets des cartes s’appliquent tout seuls : quand un choix te revient, la table te le demande.</p>
 </div>
 <div class="lcol">
 <div class="box">
@@ -1062,8 +1138,8 @@ body[data-foe=mini1] #game .zone.exp:not(.mine),body[data-foe=mini2] #game .zone
 </div>
 <div class="box">
 <h2 class="lh2">S'entraîner seul</h2>
-<div class="row" style="gap:14px;margin-bottom:8px"><label><input type="radio" name="soloMode" id="soloAI" checked> Contre l’ordinateur</label><label><input type="radio" name="soloMode" id="soloBoth"> Je joue les deux côtés</label></div><span class="lbl">Deck adverse</span><select id="sdeck" class="hidden"></select><div id="sdeckPick" class="scrollpick"></div><div class="row" style="margin-top:8px"><button id="bSolo" class="pri">Lancer la partie d'essai</button></div>
-<p class="note">L’ordinateur dépense son mana en priorité sur ses cartes les plus chères et les place là où elles font gagner le plus de terrains. En mode « les deux côtés », bascule avec « Changer de côté ».</p>
+<div class="pickseg"><label><input type="radio" name="soloMode" id="soloAI" checked><span>Contre l’ordinateur</span></label><label><input type="radio" name="soloMode" id="soloBoth"><span>Je joue les deux côtés</span></label></div><span class="lbl">Deck adverse</span><select id="sdeck" class="hidden"></select><div id="sdeckPick" class="scrollpick"></div><div class="row" style="margin-top:8px"><button id="bSolo" class="pri">Lancer la partie d'essai</button></div>
+<p class="note">En mode « les deux côtés », bascule avec « Changer de côté ».</p>
 </div>
 </div>
 <div class="lcol">
@@ -1105,17 +1181,18 @@ body[data-foe=mini1] #game .zone.exp:not(.mine),body[data-foe=mini2] #game .zone
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/i18n.js?v=1798241211"></script>
+<script src="js/i18n.js?v=1798246416"></script>
 <script src="js/uniques.js?v=1795785407"></script>
-<script src="js/cloud.js?v=1795813544"></script>
+<script src="js/dlg.js?v=1798246416"></script>
+<script src="js/cloud.js?v=1798246416"></script>
 <script src="js/formats.js?v=1795801233"></script>
 <script src="js/engine.js?v=1798245437"></script>
 <script src="js/ai.js?v=1798245437"></script>
 <script src="js/net.js?v=1795785407"></script>
-<script src="js/rogue.js?v=1795813544"></script>
+<script src="js/rogue.js?v=1798246416"></script>
 <script src="js/lang.js?v=1798245437"></script>
 <script src="js/fx.js?v=1798241211"></script>
-<script src="js/play.js?v=1798245437"></script>
+<script src="js/play.js?v=1798246416"></script>
 <script>
 (function(){const b=document.body,t=document.getElementById('sideTab'),bg=document.getElementById('sideBg'),log=document.getElementById('log');
  t.onclick=()=>{b.classList.add('sideopen');t.classList.remove('new')};bg.onclick=()=>b.classList.remove('sideopen');
@@ -1178,6 +1255,7 @@ body[data-foe=mini1] #game .zone.exp:not(.mine),body[data-foe=mini2] #game .zone
 </script>
 <script>(function(){const b=document.getElementById('langLobby');const set=()=>{let l='fr';try{l=localStorage.getItem('alt-bi-lang')==='en'?'en':'fr'}catch(e){}b.innerHTML=l==='en'?'<b>EN</b> / fr':'<b>FR</b> / en'};set();b.onclick=()=>{let l='fr';try{l=localStorage.getItem('alt-bi-lang')==='en'?'fr':'en';localStorage.setItem('alt-bi-lang',l)}catch(e){}location.reload()}})();</script>
 
+<div id="rotMsg" class="rotmsg"><div><span class="rotph" aria-hidden="true"></span><b>Tourne ton téléphone</b><p>La table se joue debout : couchée, elle ne tient pas à l’écran.</p><button type="button" onclick="document.body.classList.add('rotok')">Jouer quand même</button></div></div>
 <dialog id="donDlg" class="donDlg"><h3>☕ Soutenir Altered bicolore</h3><p>Altered bicolore est un projet bénévole, que je développe sur mon temps libre pour que les joueurs d’Altered puissent continuer à se retrouver et à jouer en ligne.</p><p>Si le site vous plaît, je reste à l’écoute : j’essaie de le mettre à jour selon vos retours. N’hésitez pas à me dire ce qui marche, ce qui coince ou ce qui manque sur le <a href="https://discord.gg/bcCPUVX22s" target="_blank" rel="noopener">Discord Altered bicolore</a>.</p><p>Et si vous voulez soutenir le projet, tous les dons sont les bienvenus. Merci ! 💛</p><div class="donb"><button type="button" data-donclose>Fermer</button><a class="donate" href="https://www.paypal.com/qrcodes/p2pqrc/6TLGEJPFGP2KY" target="_blank" rel="noopener">Faire un don via PayPal</a></div></dialog><script>(()=>{const d=document.getElementById('donDlg');document.addEventListener('click',e=>{const a=e.target.closest('a.donate');if(a&&!a.closest('#donDlg')){e.preventDefault();d.showModal();return}if(e.target.closest('[data-donclose]')||e.target===d)d.close()})})()</script>
 <dialog id="rgHelpDlg" data-noi18n><div id="rgHelpBody"></div><div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" class="pri" data-rghclose>OK</button></div></dialog>
 <script>(()=>{const $=id=>document.getElementById(id);
