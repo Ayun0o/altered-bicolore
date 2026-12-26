@@ -56,17 +56,18 @@
 
   // Fait voler « el » de la position « a » à la position « b » (centres + largeurs). flip : la carte se retourne en route.
   function fly(id, el, a, b, o) {
-    const h = b.h || b.w * 1.3944, box = document.createElement('div'); box.className = 'fly' + (o.flip ? ' flip' : '');
-    box.style.cssText = 'left:' + (b.x - b.w / 2) + 'px;top:' + (b.y - h / 2) + 'px;width:' + b.w + 'px;height:' + h + 'px;z-index:' + (o.z || 1);
+    // base : largeur à laquelle la carte est dessinée. Celle d'arrivée, sauf pour une carte qui quitte la table (ses pastilles, en pixels, seraient énormes au départ)
+    const w = o.base || b.w, h = o.base ? w * 1.3944 : b.h || b.w * 1.3944, box = document.createElement('div'); box.className = 'fly' + (o.flip ? ' flip' : '');
+    box.style.cssText = 'left:' + (b.x - w / 2) + 'px;top:' + (b.y - h / 2) + 'px;width:' + w + 'px;height:' + h + 'px;z-index:' + (o.z || 1);
     const g = el.cloneNode(true); g.classList.remove('sel', 'can', 'trig', 'tgt', 'toss', 'landed', 'drawn'); g.style.visibility = ''; g.style.margin = '0'; g.removeAttribute('data-id'); g.querySelectorAll('.qact').forEach(x => x.remove());
     const f = document.createElement('div'); f.className = 'flyin'; f.appendChild(g);
     if (o.flip) { const k = document.createElement('div'); k.className = 'flybk'; f.appendChild(k); }
     box.appendChild(f); lay().appendChild(box);
-    const dx = a.x - b.x, dy = a.y - b.y, s = a.w / b.w, up = Math.min(26, Math.hypot(dx, dy) * .09), t = { duration: o.ms, delay: o.delay || 0, easing: 'cubic-bezier(.32,.72,.24,1)', fill: 'both' };
+    const dx = a.x - b.x, dy = a.y - b.y, s = a.w / w, e = b.w / w, up = Math.min(26, Math.hypot(dx, dy) * .09), t = { duration: o.ms, delay: o.delay || 0, easing: 'cubic-bezier(.32,.72,.24,1)', fill: 'both' };
     const an = box.animate([
       { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + s + ')', opacity: o.fadeIn ? 0 : 1 },
-      { transform: 'translate(' + dx * .45 + 'px,' + (dy * .45 - up) + 'px) scale(' + ((s + 1) / 2 * 1.05) + ')', opacity: 1, offset: .5 },
-      { transform: 'none', opacity: o.fadeOut ? 0 : 1 }], t);
+      { transform: 'translate(' + dx * .45 + 'px,' + (dy * .45 - up) + 'px) scale(' + ((s + e) / 2 * 1.05) + ')', opacity: 1, offset: .5 },
+      { transform: e === 1 ? 'none' : 'scale(' + e + ')', opacity: o.fadeOut ? 0 : 1 }], t);
     if (o.flip) f.animate([{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(0)' }], Object.assign({}, t, { easing: 'cubic-bezier(.4,.1,.3,1)' }));
     const hide = o.real; if (hide) hide.style.visibility = 'hidden';
     let done = false; const end = () => { if (done) return; done = true; an.cancel(); box.remove(); if (hide) hide.style.visibility = ''; if (FL.get(id) && FL.get(id).box === box) FL.delete(id); if (o.land) o.land(); };
@@ -98,7 +99,7 @@
         if (f.pop) pop(el, ms * .8, k++ * step); else fly(id, el, f, p, { ms: ms * 1.1, delay: k++ * step * 1.6, real: el, flip: f.back, z: 6 });
       }
     }
-    if (o.to) for (const [id, a] of before) { if (seen.has(id) || !a.el) continue; const t = o.to(id, a); if (!t) continue; moved++; fly(id, a.el, a, t, { ms: ms * .95, delay: k++ * step, fadeOut: true, z: 4 }); }
+    if (o.to) for (const [id, a] of before) { if (seen.has(id) || !a.el) continue; const t = o.to(id, a); if (!t) continue; moved++; fly(id, a.el, a, t, { ms: ms * .95, delay: k++ * step, fadeOut: true, z: 4, base: a.w }); }
     return { moved };
   }
 
