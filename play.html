@@ -1211,7 +1211,7 @@ body.rgon{overflow-x:clip}
 <label class="hfmt"><span>Minuteur</span><select id="hostClk"><option value="0">Aucun</option><option value="15">15 min chacun</option><option value="25">25 min chacun</option><option value="40">40 min chacun</option></select></label>
 <label class="hfmt"><span>Manches</span><select id="hostBo"><option value="1">Une seule</option><option value="3">Meilleur des trois</option></select></label>
 <button class="pri" id="bHost" style="width:100%">Créer une partie</button>
-<p class="note">Tu obtiens un code à envoyer à ton adversaire. La partie utilise le deck choisi au centre.</p>
+<p class="note" id="hostNote">Tu obtiens un code à envoyer à ton adversaire. La partie utilise le deck choisi au centre.</p>
 <p id="lobbyMsg" class="note"></p>
 </div>
 <button id="bSolo2" style="width:100%;margin-top:-4px">▶ Lancer une partie d'essai</button>
@@ -1270,7 +1270,7 @@ body.rgon{overflow-x:clip}
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/i18n.js?v=1798294899"></script>
+<script src="js/i18n.js?v=1798295377"></script>
 <script src="js/uniques.js?v=1798287067"></script>
 <script src="js/dlg.js?v=1798294899"></script>
 <script src="js/cloud.js?v=1798294899"></script><script src="js/sync.js?v=1798294899"></script>
@@ -1280,10 +1280,10 @@ body.rgon{overflow-x:clip}
 <script src="js/net.js?v=1798294899"></script>
 <script src="js/voyage.js?v=1798294899"></script>
 <script src="js/rogue.js?v=1798294899"></script>
-<script src="js/sealed.js?v=1798294899"></script>
+<script src="js/sealed.js?v=1798295377"></script>
 <script src="js/lang.js?v=1798294899"></script>
 <script src="js/fx.js?v=1798260858"></script>
-<script src="js/play.js?v=1798294899"></script>
+<script src="js/play.js?v=1798295377"></script>
 <script>
 (function(){const b=document.body,t=document.getElementById('sideTab'),bg=document.getElementById('sideBg'),log=document.getElementById('log');
  t.onclick=()=>{b.classList.add('sideopen');t.classList.remove('new')};bg.onclick=()=>b.classList.remove('sideopen');

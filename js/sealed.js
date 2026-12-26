@@ -38,8 +38,9 @@
         if (D.length < MIN) v -= 20; if (!best || v > best.v) best = { v, h, D }; } }
     if (best) { ST.hero = best.h; ST.deck = best.D; }
   }
-  const save = () => { try { localStorage.setItem('alt-bi-sealed', JSON.stringify(Object.assign({ t: Date.now() }, ST))); } catch (e) { } };
-  const load = code => { try { const s = JSON.parse(localStorage.getItem('alt-bi-sealed') || 'null'); return s && s.code === code && Date.now() - s.t < 6 * 36e5 && s.pool && s.heroes ? s : null; } catch (e) { return null; } };
+  let KEY = 'alt-bi-sealed';   // l'hôte et l'invité ont chacun leur réserve, même dans deux onglets du même navigateur
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.assign({ t: Date.now() }, ST))); } catch (e) { } };
+  const load = code => { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); return s && s.code === code && Date.now() - s.t < 6 * 36e5 && s.pool && s.heroes ? s : null; } catch (e) { return null; } };
   const img = r => '<span class="rgc">' + P().cardImg(r) + '</span>';
   function tiles(L0, inDeck) {
     const refs = Object.entries(cnt(L0)).sort((a, b) => num(DB()[a[0]].c) - num(DB()[b[0]].c) || NM(DB()[a[0]]).localeCompare(NM(DB()[b[0]])));
@@ -48,7 +49,7 @@
   function draw(keep) {
     if (!ST) return; const D = DB(), F = facs(), n = ST.deck.length, m = need(), ok = n >= m && !!ST.hero && F.length <= MAXF, rest = ST.pool.slice(); for (const r of ST.deck) rest.splice(rest.indexOf(r), 1);
     const by = L0 => FAC.map(f => [f, L0.filter(r => D[r].f === f)]).filter(([f, a]) => a.length && (!FF || FF === f)), cur = VIEW === 'pool' ? rest : ST.deck;
-    AltRogue.page('<div class="rgbox slh"><div class="slhr">' + ST.heroes.map(h => '<button data-sl="hero" data-r="' + h + '" aria-pressed="' + (ST.hero === h) + '" style="--fc:' + FC[D[h].f] + '"><span class="rgc"><img alt="" src="img/' + P().LANG + '/' + h + '.webp"></span></button>').join('') + '</div>' +
+    AltRogue.page('<div class="rgbox slh"><div class="slhr">' + ST.heroes.map(h => '<button data-sl="hero" data-r="' + h + '" aria-label="' + esc(NM(D[h])) + '" aria-pressed="' + (ST.hero === h) + '" style="--fc:' + FC[D[h].f] + '"><span class="rgc"><img alt="" src="img/' + P().LANG + '/' + h + '.webp"></span></button>').join('') + '</div>' +
       '<p class="slt">' + (ST.hero ? '<b>' + esc(NM(D[ST.hero])) + '</b> · ' : '<b>' + L('Choisis ton héros', 'Choose your hero') + '</b> · ') + L(m + ' cartes au moins, trois factions au plus.', 'at least ' + m + ' cards, three factions at most.') + '</p></div>' +
       '<div class="rgbox"><div class="slbar"><span class="rgseg"><button data-sl="view" data-k="pool" aria-pressed="' + (VIEW === 'pool') + '">' + L('Mes cartes', 'My cards') + ' ' + rest.length + '</button><button data-sl="view" data-k="deck" aria-pressed="' + (VIEW === 'deck') + '">' + L('Mon deck', 'My deck') + ' ' + n + '</button></span><span class="slf">' + FAC.map(f => { const k = cur.filter(r => D[r].f === f).length; return '<button data-sl="fac" data-k="' + f + '" aria-pressed="' + (FF === f) + '" class="' + (F.includes(f) ? 'in' : '') + '" style="--fc:' + FC[f] + '" title="' + FN[f] + '">' + k + '</button>'; }).join('') + '</span></div>' +
       (by(cur).map(([f, a]) => '<h3 class="rgog" style="--fc:' + FC[f] + '"><i class="sld"></i>' + FN[f] + ' <span>' + a.length + '</span></h3><div class="rgogrid slg">' + tiles(a, VIEW === 'deck') + '</div>').join('') || '<p class="note">' + (VIEW === 'deck' ? L('Touche les cartes de tes boosters pour les ajouter, ou laisse-moi compléter.', 'Tap cards from your boosters to add them, or let me complete it.') : '—') + '</p>') + '</div>' +
@@ -69,7 +70,7 @@
   let CB = { ready() { } };
   // code : la partie ; list : les extensions des boosters ; on.ready(deck | null) : prêt, ou de nouveau en train de construire
   async function start(code, list, on) {
-    CB = on; WAIT = ''; VIEW = 'pool'; FF = ''; const old = load(code); if (old) { ST = old; for (const c of Object.values(ST.uq || {})) DB()[c.r] = c; ST.done = false; }
+    CB = on; KEY = 'alt-bi-sealed' + (on.guest ? '-g' : ''); WAIT = ''; VIEW = 'pool'; FF = ''; const old = load(code); if (old) { ST = old; for (const c of Object.values(ST.uq || {})) DB()[c.r] = c; ST.done = false; }
     else { AltRogue.page('<div class="rgbox" style="text-align:center"><p style="font-size:44px;margin:18px 0 6px">🎁</p><p>⏳ ' + L('Ouverture de tes six boosters…', 'Opening your six boosters…') + '</p></div>', { title: '🎁 ' + L('Scellé', 'Sealed'), quit: L('Quitter', 'Leave') }); ST = Object.assign({ code, hero: '', deck: [], done: false }, await open(list)); }
     save(); draw(false);
   }
