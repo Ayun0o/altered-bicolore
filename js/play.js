@@ -49,7 +49,7 @@
   // Illustrations alternatives choisies dans le deckbuilder (réf. de base → réf. alternative)
   const ART = {}, ARTRX = /^ALT_[A-Z0-9]+_[A-Z]_[A-Z]{2}_\d+_(C|R1|R2)(_[A-Z0-9]{3})?$/;
   function addArt(a) { if (a && typeof a === 'object') for (const [k, v] of Object.entries(a).slice(0, 80)) if (DB[k] && ARTRX.test(String(v))) ART[k] = String(v); }
-  function IMG(ref, hd) { const a = ART[ref]; return a ? 'https://cdn.alteredcore.org/cards/' + (LANG === 'en' ? 'en' : 'fr') + '/' + a.split('_')[1] + '/' + a + '.webp' : 'img/' + LANG + (hd ? '-hd' : '') + '/' + encodeURIComponent(ref) + '.webp'; }
+  function IMG(ref, hd) { const q = DB && DB[ref]; if (q && q.u) ref = uqBase(AltUniques.familyOf(ref), q.f, DB); const a = ART[ref]; return a ? 'https://cdn.alteredcore.org/cards/' + (LANG === 'en' ? 'en' : 'fr') + '/' + a.split('_')[1] + '/' + a + '.webp' : 'img/' + LANG + (hd ? '-hd' : '') + '/' + encodeURIComponent(ref) + '.webp'; }
   function getDeck(id) {
     const s = STARTERS.find(x => x.id === id); if (s) return { hero: s.hero, cards: s.cards, name: s.name };
     const d = store.get('alt-bi-decks', {})[id]; if (!d || !d.hero) return null;
@@ -302,16 +302,7 @@
     if (c.tok) { const r = tokRef(c.tok.n); if (r) return '<img draggable="false" alt="' + esc(tokName(c.tok.n)) + '" src="img/tok/' + r + '_' + LANG + '.webp">' + (c.tok.p ? '<span class="tokst">' + c.tok.p.join('/') + '</span>' : ''); }
     return imgOld(c);
   }
-  function uqOverlay(c){if(!c||!c.u)return'';const n=v=>String(v??'').replace(/#/g,'').replace(/[<>&"']/g,'');const p=c.p||[];
- const LG=(typeof LANG!=='undefined'&&LANG==='en')?'en':'fr',E=s=>String(s??'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[ch]);
- const SY={H:'✋',R:'⤺',J:'➜',D:'🗑',T:'⟳',I:'∞',V:'✋',X:'🗑'};const F=s=>E(String(s||'').replace(/#/g,'')).replace(/\{([A-Za-z0-9])\}/g,(m,k)=>'<i class="uqy">'+(SY[k.toUpperCase()]||k)+'</i>').replace(/\[\[([^\]]+)\]\]/g,'<b>$1</b>').replace(/\[([^\]]+)\]/g,'$1');
- const fm=String(c.r||'').match(/^(ALT_([A-Z0-9]+)_[AB]_[A-Z]{2}_\d+)/);let art='';if(fm){const fam=fm[2]==='COREKS'?fm[1].replace('_COREKS_','_CORE_'):fm[1],st=fm[2]==='COREKS'?'CORE':fm[2];art='<img class="uqa" alt="" loading="lazy" referrerpolicy="no-referrer" src="https://cdn.alteredcore.org/illustrations/'+st+'/'+fam+'_U_FRAMELESS_T1.webp" onerror="this.remove()">'}
- const adds=Array.isArray(c.add)?c.add:[];let tx=String((LG==='en'?c.xe:c.x)||''),ec=String((LG==='en'?c.ee:c.e)||'');
- for(const a of adds){const raw=LG==='en'?a.xe:a.x;if(raw)tx=tx.replace(raw,'')}tx=tx.trim();
- const gold=adds.filter(a=>a.x||a.xe).map(a=>'<span class="uqg">✦ '+F(LG==='en'?a.xe:a.x)+'</span>').join('');
- const legacy=adds.filter(a=>!(a.x||a.xe)).length?'<span class="uadd">'+adds.filter(a=>!(a.x||a.xe)).map(x=>'✦ '+n(LG==='en'?x.en:x.fr)).join('<br>')+'</span>':'';
- const panel=(tx||ec||gold)?'<span class="uqt"><span class="uqm">'+F(tx)+gold+'</span>'+(ec?'<span class="uqs">'+F(ec)+'</span>':'')+'</span>':'';
- return '<span class="uqo">'+art+'<span class="ub"></span><span class="ue"></span><span class="uc uc1">'+n(c.c)+'</span><span class="uc uc2">'+n(c.rc)+'</span><span class="us s0">'+n(p[0])+'</span><span class="us s1">'+n(p[1])+'</span><span class="us s2">'+n(p[2])+'</span>'+panel+(panel?'':legacy)+'<span class="uf"></span></span>'}
+  function uqOverlay(c) { return AltUniques.overlay(c, LANG); }
   function uqBase(fam,f,MAP){const r1=fam+'_R1',r2=fam+'_R2';if(MAP[r2]&&MAP[r2].f===f)return r2;if(MAP[r1])return r1;return fam+'_C'}
     function imgOld(c) { return c.tok ? '<div class="tok"><b>' + esc(tokName(c.tok.n)) + '</b><span>' + (c.tok.p || []).join(' / ') + '</span><span class="note">jeton</span></div>' : ((DB[c.ref] && DB[c.ref].u) ? '<span class="uqw"><img draggable="false" alt="' + esc(NM(DB[c.ref])) + '" src="img/' + LANG + '/' + encodeURIComponent(uqBase(AltUniques.familyOf(c.ref), DB[c.ref].f, DB)) + '.webp">' + uqOverlay(DB[c.ref]) + '</span><span class="uqtag">U</span>' : '<img draggable="false" alt="' + esc(NM(DB[c.ref])) + '" src="' + IMG(c.ref) + '">'); }
   const CH = () => V && V.choices && V.choices[0];
@@ -505,7 +496,7 @@
   function fitRows() {
     const L = [...document.querySelectorAll('#game .zone.exp>.cards, #game .cards.rz:not(.dpile), #hand')].map(r => { const cs = getComputedStyle(r); return { r, n: r.children.length, w: r.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), c: r.children[0] ? r.children[0].offsetWidth : 0 }; });
     for (const { r, n, w, c } of L) { if (n < 2 || !c) { r.style.removeProperty('--g'); r.classList.remove('tight'); continue; }
-      const g = Math.min(r.id === 'hand' ? 7 : 5, (w - n * c) / (n - 1)), k = Math.max(g, -(c - (r.id === 'hand' ? 36 : 20))); r.style.setProperty('--g', k.toFixed(1) + 'px'); r.classList.toggle('tight', g < -6); r.classList.toggle('over', g < k - .5); }
+      const g = Math.min(r.id === 'hand' ? 7 : 5, (w - n * c) / (n - 1)), k = Math.max(g, -(c - (r.id === 'hand' ? (n < 8 ? 30 : 36) : 20))); r.style.setProperty('--g', k.toFixed(1) + 'px'); r.classList.toggle('tight', g < -6); r.classList.toggle('over', g < k - .5); }
     // Téléphone : la languette « Outils et journal » se place au bout de ma ligne de Réserve, sans rien couvrir
     if (MOB()) { const s = document.querySelector('#myStrip .strip2'); if (s) { const b = s.getBoundingClientRect(); document.documentElement.style.setProperty('--tabY', Math.round(b.top + b.height / 2) + 'px'); } }
   }
@@ -548,10 +539,14 @@
     if (HV === 'R' && !(P && P.reserve.length)) HV = 'H';
     $('myInfo').innerHTML = P && MOB() && (P.reserve.length || HV === 'R') ? '<button id="rsvTog" class="' + (HV === 'R' ? 'on' : '') + '" title="Basculer entre ta main et ta réserve">' + (HV === 'R' ? '✋ Main ' + P.hand.length : '<span class="rmini">' + P.reserve.slice(0, 3).map(() => '<i></i>').join('') + '</span>Rés. ' + P.reserve.length) + '</button>' : '';
     put('myMana', P ? manaIcon(P, true) : '');
-    put('hand', P ? cardsEl(HV === 'R' && MOB() ? P.reserve : P.hand) : '');
+    // Téléphone : un choix qui porte sur la main ET sur la Réserve : la main remonte et cachait ma Réserve, ses cartes permises viennent donc à côté de la main
+    const mix = P && MOB() && HV !== 'R' && CH() && CH().p === me && CH().kind === 'flt' && P.hand.some(isTarget) ? P.reserve.filter(isTarget) : [];
+    document.body.classList.toggle('mixview', mix.length > 0); if (mix.length) $('hand').style.setProperty('--rsvl', LANG === 'en' ? '"Res."' : '"Rés."');
+    put('hand', P ? cardsEl(HV === 'R' && MOB() ? P.reserve : mix.length ? (P.hand.length + mix.length > 7 ? P.hand.filter(isTarget) : P.hand).concat(mix) : P.hand) : '');
     const RV = HV === 'R' && MOB(); $('hand').classList.toggle('rsv', RV); document.body.classList.toggle('rsvview', RV);
     { let mini = $('handMini'); if (!mini) { mini = document.createElement('button'); mini.id = 'handMini'; mini.type = 'button'; $('hand').parentNode.insertBefore(mini, $('prompt')); }
-      mini.style.display = RV ? '' : 'none'; if (RV && P) mini.innerHTML = '<span class="hm">' + P.hand.slice(0, 5).map(id => { const c = card(id); return '<i style="background-image:url(' + IMG(c.ref) + ')"></i>'; }).join('') + '</span><b>✋ ' + P.hand.length + '</b>'; }
+      const room = RV && P && P.reserve.length < 3;   // à partir de 3 cartes elle en couvrirait une ; le bouton « Main » suffit
+      mini.style.display = room ? '' : 'none'; if (room) mini.innerHTML = '<span class="hm">' + P.hand.slice(0, 5).map(id => { const c = card(id); return '<i style="background-image:url(' + IMG(c.ref) + ')"></i>'; }).join('') + '</span><b>✋ ' + P.hand.length + '</b>'; }
     LASTHV = HV;
     put('log', V.log.slice().reverse().slice(0, 80).map(l => logLine(l.m)).join(''));
     const fm = P && (DB[(card(P.hero) || {}).ref] || {}).f, fo = O && (DB[(card(O.hero) || {}).ref] || {}).f;
@@ -664,7 +659,10 @@
     else if (V.step === 'CLEANUP') {
       const over = P.reserve.length > P.rl || P.lm.length > P.ll;
       const nR = Math.max(0, P.reserve.length - P.rl), nL = Math.max(0, P.lm.length - P.ll), ok = keep.R.size === nR && keep.L.size === nL;
-      h = r || !over ? 'En attente de l’adversaire…' : 'Nuit : <b>clique les cartes à défausser</b>' + (nR ? ' — réserve ' + keep.R.size + '/' + nR : '') + (nL ? ' — repères ' + keep.L.size + '/' + nL : '') + '.<div class="row"><button class="pri" data-do="cleanup"' + (ok ? '' : ' disabled') + '>Défausser</button></div>';
+      const en = LANG === 'en', one = nR && !nL ? nR : nL && !nR ? nL : 0;
+      const what = one ? (en ? 'Night: <b>discard ' + one + ' card' + (one > 1 ? 's' : '') + '</b> from your ' + (nR ? 'Reserve' : 'Landmarks') : 'Nuit : <b>défausse ' + one + ' carte' + (one > 1 ? 's' : '') + '</b> de ' + (nR ? 'ta Réserve' : 'tes Repères')) + ' (' + (nR ? keep.R.size : keep.L.size) + '/' + one + ')'
+        : (en ? 'Night: <b>discard</b> · Reserve ' : 'Nuit : <b>à défausser</b> · Réserve ') + keep.R.size + '/' + nR + (en ? ' · Landmarks ' : ' · Repères ') + keep.L.size + '/' + nL;
+      h = r || !over ? 'En attente de l’adversaire…' : '<span data-noi18n>' + what + '</span><div class="row"><button class="pri" data-do="cleanup"' + (ok ? '' : ' disabled') + '>Défausser</button></div>';
     }
     else h = '…';
     pr.innerHTML = h; pr.classList.toggle('choosing', !!(ch && ch.p === me) || !!ASKM); renderPick(ch && ch.p === me && ch.kind === 'pick' ? ch : null);
@@ -706,7 +704,7 @@
     if (sideView === 'mana') { const P = V.players[me]; const ids = P ? P.mana.map(m => m.id).filter(id => V.cards[id] && V.cards[id].ref !== '__mana') : []; const extra = P ? P.mana.length - ids.length : 0; D.innerHTML = '<div class="row" style="justify-content:space-between"><b>Mes cartes en mana (' + (P ? P.mana.length : 0) + ')</b><button data-do="closeSide">Fermer</button></div><div class="cards sm" style="margin-top:8px">' + cardsEl(ids) + '</div>' + (extra ? '<p class="note">+ ' + extra + ' mana sans carte (ajouté avec l’outil).</p>' : ''); return; }
     if (sideView === 'discard') { D.innerHTML = '<div class="row" style="justify-content:space-between"><b>Défausses</b><button data-do="closeSide">Fermer</button></div>' + V.players.map(X => X ? '<span class="lbl" style="margin-top:8px">' + esc(X.name) + '</span><div class="cards sm">' + cardsEl(X.discard) + '</div>' : '').join(''); return; }
     if (sideView === 'lex') {
-      const S = [['➜', 'Quand je suis joué', 'L’effet se déclenche quand la carte est jouée, depuis la main ou la Réserve.'], ['✋', 'Joué depuis la main', 'Seulement si la carte est jouée depuis la main.'], ['⤺', 'Joué depuis la Réserve', 'Seulement si la carte est jouée depuis la Réserve.'], ['⟳', 'Épuiser (T)', 'Tournez la carte : elle ne pourra plus s’épuiser avant d’être redressée (au Matin).'], ['🗑', 'Soutien (D)', 'Défaussez la carte de votre Réserve pour obtenir l’effet.']];
+      const Y = AltUniques.sym, S = [[Y('J'), 'Quand je suis joué', 'L’effet se déclenche quand la carte est jouée, depuis la main ou la Réserve.'], [Y('H'), 'Joué depuis la main', 'Seulement si la carte est jouée depuis la main.'], [Y('R'), 'Joué depuis la Réserve', 'Seulement si la carte est jouée depuis la Réserve.'], [Y('T'), 'Épuiser', 'Tournez la carte : elle ne pourra plus s’épuiser avant d’être redressée (au Matin).'], [Y('D'), 'Soutien', 'Défaussez la carte de votre Réserve pour obtenir l’effet.'], [Y('I'), 'Capacité en Réserve', 'Elle est active tant que la carte est dans votre Réserve.']];
       const K = [['Fugace', 'Envoyez-moi à la Défausse plutôt qu’en Réserve une fois mon effet résolu. Un personnage joué depuis la Réserve devient Fugace.'], ['Ancré', 'Au Repos (la Nuit), il ne va pas en Réserve et il perd Ancré.'], ['Endormi', 'Ignorez ses statistiques pendant le Crépuscule. Au Repos, il ne va pas en Réserve et il perd Endormi.'], ['Boost', 'Compteur +1/+1/+1. Retirez-le lorsque la carte quitte la zone d’Expédition.'], ['Boosté', 'A au moins un boost.'], ['Aguerri', 'Conserve ses boosts lorsqu’il va en Réserve.'], ['Éternel', 'Au Repos, il ne va pas en Réserve.'], ['Gigantesque', 'Considéré présent dans chacune de vos Expéditions.'], ['Défenseur', 'Son Expédition ne peut pas avancer au Crépuscule.'], ['Coriace X', 'Vos adversaires doivent payer X pour le cibler.'], ['Ravitaillez', 'Mettez la première carte de votre deck en Réserve.'], ['Ravitaillez épuisé', 'Pareil, puis épuisez cette carte.'], ['Sabotez', 'Défaussez jusqu’à une carte ciblée d’une Réserve.'], ['Rafraîchissement', 'Si la carte va en Réserve après son effet, elle y arrive épuisée (injouable, sans Soutien).'], ['Repérage X', 'Vous pouvez la jouer de votre main pour X ; elle part alors en Réserve après son arrivée.'], ['Foncer', 'Jouez une autre carte immédiatement, sans que l’adversaire joue entre les deux.'], ['Après vous', 'Défaussez-la de la Réserve pour terminer votre tour comme si vous aviez joué une carte.'], ['En Contact', 'Même s’il n’y a pas d’autre Expédition dans sa région.'], ['Don', 'Vous faites un Don si, pendant votre tour, un adversaire pioche, Ravitaille ou reçoit un jeton.'], ['Graine de Mana', 'Permanent : « Épuisez-la, sacrifiez-la : redressez un Orbe de Mana. »'], ['Aérolithe', 'Permanent : « Quand il est sacrifié — Ravitaillez. Épuisez-le et payez 1 : sacrifiez-le. »'], ['Accomplie', 'Prouesse réussie : sa capacité « Accomplie » est débloquée.']];
       const P = [['Matin', 'On redresse tout, chacun pioche 2 cartes et peut mettre 1 carte en mana.'], ['Midi', 'Effets « À Midi ».'], ['Après-midi', 'Chacun son tour, on joue une carte ou on passe.'], ['Crépuscule', 'Une Expédition avance si, sur au moins un terrain de sa région, sa statistique (au-dessus de 0) dépasse celle de l’Expédition adverse correspondante.'], ['Nuit (Repos)', 'Les personnages retournent en Réserve (sauf Ancrés, Endormis, Éternels), puis on garde 2 cartes en Réserve et 2 Repères.']];
       const row = (a, b, c) => '<div class="lx"><b>' + (c ? '<span class="lxs">' + a + '</span>' + b : a) + '</b><span>' + (c || b) + '</span></div>';
@@ -719,7 +717,7 @@
         '<select id="tkE"><option value="H">Expédition Héros</option><option value="C">Expédition Compagnon</option></select><div class="row"><button class="pri" data-do="mkToken">Créer</button><button data-do="closeSide">Annuler</button></div></div>';
       $('tkPre').onchange = () => $('tkCustom').classList.toggle('hidden', $('tkPre').value !== 'custom'); return;
     }
-    if (!sel || !card(sel)) { $('cardActs').innerHTML = ''; $('costSlot').innerHTML = ''; D.innerHTML = '<p class="note">Survole une carte pour la voir en grand. Clique-la pour ses actions.</p>'; return; }
+    if (!sel || !card(sel)) { $('cardActs').innerHTML = ''; $('costSlot').innerHTML = ''; D.innerHTML = MOB() ? '<p class="note" data-noi18n>' + (LANG === 'en' ? 'Press and hold a card to see it big. Tap it for its actions.' : 'Appuie longtemps sur une carte pour la voir en grand. Touche-la pour ses actions.') + '</p>' : '<p class="note">Survole une carte pour la voir en grand. Clique-la pour ses actions.</p>'; return; }
     const c = card(sel), d = data(c), L = locate(sel); if (!L) { sel = null; return renderSide(); }
     const mine = L.p === me, A = [];
     const A2 = [];
@@ -738,7 +736,7 @@
     if (L.z === 'discard') { b('Vers la main', { type: 'move', id: sel, to: 'hand' }); b('Vers la réserve', { type: 'move', id: sel, to: 'reserve' }); b('Sur le deck', { type: 'move', id: sel, to: 'deck', top: true }); }
     if (L.z === 'hero' && mine) b('Épuiser / redresser', { type: 'flag', id: sel, f: 'ex' });
     const info = d ? '<p class="small" style="margin:6px 0"><b>' + esc(NM(d)) + '</b> · coût ' + esc(String(d.c ?? '').replace(/#/g, '')) + ' / ' + esc(String(d.rc ?? '').replace(/#/g, '')) + (mine ? '' : ' · <i>carte adverse</i>') + '</p>' : '<p class="small"><b>Jeton ' + esc(tokName(c.tok.n)) + '</b></p>';
-    D.innerHTML = '<div class="detimg">' + (c.tok ? img(c) : d && d.sig ? sigCard(d, 1) : '<img alt="" src="' + IMG(c.ref, 1) + '">') + '</div>' + (A.length ? '<div class="acts" style="margin-top:6px">' + A.join('') + '</div>' : '');
+    D.innerHTML = '<div class="detimg">' + (c.tok ? img(c) : zoomHtml(c)) + '</div>' + (A.length ? '<div class="acts" style="margin-top:6px">' + A.join('') + '</div>' : '');
     $('cardActs').innerHTML = A2.join(''); $('costSlot').innerHTML = costBox;
   }
 
@@ -800,6 +798,16 @@
     if (x && L && !(L.p !== me && L.z === 'hand')) { zoomEl.innerHTML = zoomHtml(x); zoomEl.classList.remove('touch'); zoomEl.classList.add('selz'); zoomEl.style.display = 'block'; }
     else if (zoomEl.classList.contains('selz')) { zoomEl.classList.remove('selz'); zoomEl.style.display = 'none'; }
   }
+  // Téléphone : appui long sur une carte (même quand on doit choisir une cible) = la voir en grand, on relâche = ça se ferme
+  function bindPress() {
+    let lpT = null, lpX = 0, lpY = 0;
+    document.addEventListener('touchstart', e => { clearTimeout(lpT); const c = e.target.closest && e.target.closest('.c[data-id]'); if (!c || !V || e.touches.length > 1) return; const t0 = e.touches[0]; lpX = t0.clientX; lpY = t0.clientY;
+      lpT = setTimeout(() => { const x = V && V.cards[c.dataset.id]; if (!x) return; zoomEl.classList.remove('selz'); zoomEl.innerHTML = zoomHtml(x); zoomEl.classList.add('touch'); zoomEl.style.display = 'block'; }, 380); }, { passive: true });
+    const end = e => { clearTimeout(lpT); if (!zoomEl.classList.contains('touch')) return; zoomEl.classList.remove('touch'); zoomEl.style.display = 'none'; if (e.cancelable) e.preventDefault(); selPreview(); };   // le relâchement ne compte pas comme un toucher
+    document.addEventListener('touchend', end, { passive: false }); document.addEventListener('touchcancel', end, { passive: false });
+    document.addEventListener('touchmove', e => { const t = e.touches[0]; if (t && Math.hypot(t.clientX - lpX, t.clientY - lpY) > 12) clearTimeout(lpT); }, { passive: true });
+    document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.c[data-id]') && (zoomEl.classList.contains('touch') || !matchMedia('(hover: hover)').matches)) e.preventDefault(); });
+  }
   function bindZoom() {
     document.addEventListener('mouseover', e => {
       if (sel && !DRAG) { const z = e.target.closest && e.target.closest('[data-drop]'); const zk = z ? z.dataset.drop : null; if (zk !== PREVZ) { PREVZ = zk; if (zk) { const c = card(sel); if (c && V.players[me] && (V.players[me].hand.includes(sel) || V.players[me].reserve.includes(sel))) previewPlay(sel, zk); } else clearPreview(); } }
@@ -807,19 +815,12 @@
       const x = card(c.dataset.id); if (!x) { hideZoom(); return; }
       zoomEl.innerHTML = zoomHtml(x); zoomEl.style.display = 'block';
     });
-    // Téléphone : appui long sur une carte = zoom, on relâche = ça se ferme
-    let lpT = null;
-    let lpX = 0, lpY = 0;
-    document.addEventListener('touchstart', e => { const c = e.target.closest && e.target.closest('.c[data-id]'); if (!c || !V) return; const t0 = e.touches[0]; lpX = t0.clientX; lpY = t0.clientY; clearTimeout(lpT); lpT = setTimeout(() => { const x = card(c.dataset.id); if (!x) return; zoomEl.classList.remove('selz'); zoomEl.innerHTML = zoomHtml(x); zoomEl.style.display = 'block'; zoomEl.classList.add('touch'); }, 380); }, { passive: true });
-    const endLP = () => { clearTimeout(lpT); if (zoomEl.classList.contains('touch')) { zoomEl.classList.remove('touch'); zoomEl.style.display = 'none'; selPreview(); } };
-    document.addEventListener('touchend', endLP, { passive: true }); document.addEventListener('touchcancel', endLP, { passive: true }); document.addEventListener('touchmove', e => { const t = e.touches[0]; if (t && Math.hypot(t.clientX - lpX, t.clientY - lpY) > 12) clearTimeout(lpT); }, { passive: true });
-    document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.c[data-id]') && zoomEl.classList.contains('touch')) e.preventDefault(); });
     document.addEventListener('mouseout', e => { const c = e.target.closest && e.target.closest('.c[data-id]'); if (c && !(e.relatedTarget && c.contains(e.relatedTarget))) hideZoom(); });
   }
 
   // ---------- Événements ----------
   function bindGame() {
-    bindDrag(); if (window.matchMedia && matchMedia('(hover: hover)').matches) bindZoom();
+    bindDrag(); if (window.matchMedia && matchMedia('(hover: hover)').matches) bindZoom(); bindPress();
     document.addEventListener('click', e => { if (SEQ && !(e.target.closest && e.target.closest('.side'))) { e.stopPropagation(); e.preventDefault(); skipSeq(); } }, true);
     document.addEventListener('click', e => {
       const t = e.target;

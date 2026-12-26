@@ -37,7 +37,7 @@ input,select,textarea{background:var(--panel);border:1px solid var(--line);borde
 .art{width:100%;height:auto;aspect-ratio:360/502;border-radius:8px;display:block;background:var(--soft);cursor:zoom-in}
 .txt summary{font-size:12px;color:var(--mute);cursor:pointer}
 .txt[open]{display:flex;flex-direction:column;gap:6px}
-#zoom{padding:0;border:0;background:transparent;max-width:min(520px,94vw)}#zoom img{width:100%;height:auto;border-radius:14px;display:block}
+#zoom{padding:0;border:0;background:transparent;width:min(520px,94vw,calc((100dvh - 36px)/1.395));max-width:none;overflow:visible}#zoomBox{display:block;position:relative}#zoom img,#hov img{width:100%;height:auto;aspect-ratio:360/502;border-radius:14px;display:block}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
 .card{background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--fc);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
 .card.off{opacity:.45}
@@ -251,6 +251,8 @@ img[hidden],.heroimg[hidden]{display:none!important}
 .act .n{font-weight:800;color:#ffd76a;min-width:1.2em;text-align:center}
 
 /* Illustrations alternatives */
+.hbs{display:none}
+@media(max-width:700px){.hbl{display:none}.hbs{display:inline}.hb{padding-left:6px!important;padding-right:6px!important;flex:1;min-width:0}}
 .artb{min-height:0!important;padding:0 6px!important;font-size:14px;background:#ffffff22;border:0;border-radius:12px}
 .artg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;max-height:70vh;overflow:auto}
 .artopt{display:flex;flex-direction:column;gap:4px;padding:4px;border:2px solid transparent;border-radius:12px;background:var(--soft);font-size:12px;min-height:0}
@@ -415,7 +417,7 @@ img[hidden],.heroimg[hidden]{display:none!important}
 </div>
 
 <dialog id="uSite"><h3 style="margin:0 0 6px">📷 Ajouter un unique</h3><p style="margin:0 0 8px">Le <b>scan photo</b> d’une unique ne marche que dans la version Claude (l’artifact) : scanne-la là-bas, puis clique sur <b>🌐 Ouvrir en ligne</b> pour qu’elle arrive ici avec toute ta collection.</p><p class="note" style="margin:0 0 12px">Tu peux aussi la saisir à la main ici (carte de base + stats).</p><div class="row" style="justify-content:flex-end;gap:8px;flex-wrap:wrap"><button type="button" id="uSiteClose">Fermer</button><button type="button" id="uSiteMan">Saisir à la main</button><a href="https://claude.ai/artifact/8Zpm9SqwXtycyrcbmj6e8F" target="_blank" rel="noopener"><button type="button" class="on" tabindex="-1">Ouvrir l’artifact pour scanner</button></a></div></dialog>
-<dialog id="zoom"><img id="zoomImg" alt=""></dialog>
+<dialog id="zoom"><span id="zoomBox"></span></dialog>
 <dialog id="newDlg">
 <h2 style="margin-bottom:8px">Nouveau deck</h2>
 <p class="note">Pars de zéro, ou d'un deck de départ officiel que tu pourras modifier.</p>
@@ -453,7 +455,7 @@ img[hidden],.heroimg[hidden]{display:none!important}
 <div class="row" style="justify-content:flex-end"><button id="ioClose">Fermer</button><button id="ioOk" class="on"></button></div>
 </dialog>
 
-<script src="js/i18n.js?v=1798246416"></script><script src="js/uniques.js?v=1795785407"></script><script src="js/dlg.js?v=1798246416"></script>
+<script src="js/i18n.js?v=1798250823"></script><script src="js/uniques.js?v=1798250823"></script><script src="js/dlg.js?v=1798246416"></script>
 <script>
 {
 const FN={AX:'Axiom',BR:'Bravos',LY:'Lyra',MU:'Muna',OR:'Ordis',YZ:'Yzmir'};
@@ -547,16 +549,7 @@ function analyseF(d,fm){
 
 function legal(c){const d=D();if(!d)return true;const h=BY[d.hero];if(!h)return true;if(c.t==='HERO')return true;return c.f===h.f||(d.sec&&c.f===d.sec)}
 
-function uqOverlay(c){if(!c||!c.u)return'';const n=v=>String(v??'').replace(/#/g,'').replace(/[<>&"']/g,'');const p=c.p||[];
- const LG=(typeof LANG!=='undefined'&&LANG==='en')?'en':'fr',E=s=>String(s??'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[ch]);
- const SY={H:'✋',R:'⤺',J:'➜',D:'🗑',T:'⟳',I:'∞',V:'✋',X:'🗑'};const F=s=>E(String(s||'').replace(/#/g,'')).replace(/\{([A-Za-z0-9])\}/g,(m,k)=>'<i class="uqy">'+(SY[k.toUpperCase()]||k)+'</i>').replace(/\[\[([^\]]+)\]\]/g,'<b>$1</b>').replace(/\[([^\]]+)\]/g,'$1');
- const fm=String(c.r||'').match(/^(ALT_([A-Z0-9]+)_[AB]_[A-Z]{2}_\d+)/);let art='';if(fm){const fam=fm[2]==='COREKS'?fm[1].replace('_COREKS_','_CORE_'):fm[1],st=fm[2]==='COREKS'?'CORE':fm[2];art='<img class="uqa" alt="" loading="lazy" referrerpolicy="no-referrer" src="https://cdn.alteredcore.org/illustrations/'+st+'/'+fam+'_U_FRAMELESS_T1.webp" onerror="this.remove()">'}
- const adds=Array.isArray(c.add)?c.add:[];let tx=String((LG==='en'?c.xe:c.x)||''),ec=String((LG==='en'?c.ee:c.e)||'');
- for(const a of adds){const raw=LG==='en'?a.xe:a.x;if(raw)tx=tx.replace(raw,'')}tx=tx.trim();
- const gold=adds.filter(a=>a.x||a.xe).map(a=>'<span class="uqg">✦ '+F(LG==='en'?a.xe:a.x)+'</span>').join('');
- const legacy=adds.filter(a=>!(a.x||a.xe)).length?'<span class="uadd">'+adds.filter(a=>!(a.x||a.xe)).map(x=>'✦ '+n(LG==='en'?x.en:x.fr)).join('<br>')+'</span>':'';
- const panel=(tx||ec||gold)?'<span class="uqt"><span class="uqm">'+F(tx)+gold+'</span>'+(ec?'<span class="uqs">'+F(ec)+'</span>':'')+'</span>':'';
- return '<span class="uqo">'+art+'<span class="ub"></span><span class="ue"></span><span class="uc uc1">'+n(c.c)+'</span><span class="uc uc2">'+n(c.rc)+'</span><span class="us s0">'+n(p[0])+'</span><span class="us s1">'+n(p[1])+'</span><span class="us s2">'+n(p[2])+'</span>'+panel+(panel?'':legacy)+'<span class="uf"></span></span>'}
+function uqOverlay(c){return AltUniques.overlay(c,LANG)}
 function uqBase(fam,f,MAP){const r1=fam+'_R1',r2=fam+'_R2';if(MAP[r2]&&MAP[r2].f===f)return r2;if(MAP[r1])return r1;return fam+'_C'}
 function lims(){const d=D(),o={names:{},rares:0,sec:0,secR:0};if(!d)return o;const S=d.sec||'';
  for(const [r,n] of Object.entries(d.cards)){const c=BY[r];if(!c||!n)continue;o.names[norm(c.n)]=(o.names[norm(c.n)]||0)+n;if(c.y==='R'&&!/_E$/.test(r))o.rares+=n;if(S&&c.f===S){o.sec+=n;if(c.y==='R')o.secR+=n}}
@@ -594,7 +587,7 @@ const SYX={J:['➜','Quand je suis joué','When I’m played','Se déclenche qua
  I:['∞','En Réserve','In Reserve','Capacité active tant que la carte est dans votre Réserve.','Active while the card is in your Reserve.'],
  D:['🗑','Soutien','Support','Défaussez la carte de votre Réserve pour obtenir l’effet.','Discard the card from your Reserve to get the effect.']};
 function explain(c){const fr=String(c.x||'')+' '+String(c.e||''),N=norm(fr),E=EN(),out=[],seen=new Set();
- for(const m of fr.matchAll(/\{([A-Za-z])\}/g)){const k=m[1].toUpperCase(),y=SYX[k];if(!y||seen.has(k))continue;seen.add(k);out.push('<li><b><i class="dsy">'+y[0]+'</i> '+(E?y[2]:y[1])+'</b> — '+(E?y[4]:y[3])+'</li>')}
+ for(const m of fr.matchAll(/\{([A-Za-z])\}/g)){const k=m[1].toUpperCase(),y=SYX[k];if(!y||seen.has(k))continue;seen.add(k);out.push('<li><b><i class="dsy">'+(window.AltUniques&&AltUniques.sym?AltUniques.sym(k):y[0])+'</i> '+(E?y[2]:y[1])+'</b> — '+(E?y[4]:y[3])+'</li>')}
  for(const k of KWX){if(N.includes(norm(k[0]))&&!seen.has(k[1])){seen.add(k[1]);out.push('<li><b>'+(E?k[1]:k[0].trim())+'</b> — '+(E?k[3]:k[2])+'</li>')}}
  return '<ul class="dtx">'+(out.length?out.join(''):'<li class="none">'+(E?'Nothing special to explain.':'Rien de particulier à expliquer.')+'</li>')+'</ul>'}
 function cardHtml(c){
@@ -603,7 +596,7 @@ function cardHtml(c){
  const cost=c.t==='HERO'?'':'<div class="cost" title="Coût de main / coût de réserve">'+'<span>'+cst(c.c)+'</span><span>'+cst(c.rc)+'</span></div>';
  const rb=c.t==='HERO'?'<span class="badge">Héros</span>':c.u?'<span class="badge U">Unique</span>':c.y==='R'?'<span class="badge R">Rare</span>':'<span class="badge">Commune</span>';
  const ob=oof?'<span class="badge oof">hors faction · origine '+esc(FN[c.h])+'</span>':'';
- const inD=c.u&&d&&d.uniques.some(u=>u.r===c.r);const btn=c.u?(inD?'<button data-urmr="'+esc(c.r)+'">Retirer du deck</button>':'<button data-uadd="'+esc(c.r)+'">Ajouter au deck</button><button data-udel="'+esc(c.r)+'" title="Retirer de ma collection" style="margin-left:auto">🗑</button>'):c.t==='HERO'?'<button data-hero="'+esc(c.r)+'">'+(n?'Héros choisi':'Choisir ce héros')+'</button>'+artBtn(c):(n?'<button data-rm="'+esc(c.r)+'" aria-label="Retirer">−</button><span class="n">'+n+'</span>':'')+'<button data-add="'+esc(c.r)+'" aria-label="Ajouter">+</button>'+artBtn(c);
+ const inD=c.u&&d&&d.uniques.some(u=>u.r===c.r);const btn=c.u?(inD?'<button data-urmr="'+esc(c.r)+'">Retirer du deck</button>':'<button data-uadd="'+esc(c.r)+'">Ajouter au deck</button><button data-udel="'+esc(c.r)+'" title="Retirer de ma collection" style="margin-left:auto">🗑</button>'):c.t==='HERO'?'<button data-hero="'+esc(c.r)+'" class="hb"><span class="hbl">'+(n?'Héros choisi':'Choisir ce héros')+'</span><span class="hbs">'+(n?'✓ Choisi':'Choisir')+'</span></button>'+artBtn(c):(n?'<button data-rm="'+esc(c.r)+'" aria-label="Retirer">−</button><span class="n">'+n+'</span>':'')+'<button data-add="'+esc(c.r)+'" aria-label="Ajouter">+</button>'+artBtn(c);
  const inDk=c.u?inD:n>0,ok=canAdd(c),mx=!DECKVIEW&&!ok&&c.t!=='HERO'&&!(c.u&&inD);
  const btn2=(!c.u&&c.t!=='HERO'&&!ok)?btn.replace('data-add=','disabled data-add='):btn;
  const img='<span class="cw">'+(c.u?'<span class="uqw">':'')+'<img class="art" decoding="async" data-r="'+esc(c.r)+'" alt="'+esc(NM(c))+'" width="360" height="502">'+(c.u?uqOverlay(c)+'</span>':'')+'<span class="hz" data-hz="'+esc(c.r)+'"></span></span>';
@@ -702,7 +695,7 @@ function renderDeck(){
  const groups={};for(const [r,n] of Object.entries(d.cards)){const c=BY[r];if(!c||!n)continue;(groups[c.t]=groups[c.t]||[]).push([c,n])}
  let h='';for(const t of ['CHARACTER','SPELL','LANDMARK_PERMANENT','EXPEDITION_PERMANENT','PERMANENT']){const g=groups[t];if(!g)continue;const cv=x=>parseInt(String(x.c).replace(/#/g,''),10)||0;g.sort((a,b)=>cv(a[0])-cv(b[0])||a[0].n.localeCompare(b[0].n));
   h+='<h3>'+TYL(t)+' ('+g.reduce((s,x)=>s+x[1],0)+')</h3>'+g.map(([c,n])=>'<div class="li"><span class="fd" style="background:var(--'+c.f+')" title="'+esc(FN[c.f])+'"></span><span data-pv="'+esc(c.r)+'" style="cursor:zoom-in">'+cst(c.c)+' · '+esc(NM(c))+' <span class="x">'+(c.y==='R'?'R':'C')+(A.overNames.has(norm(c.n))?' · trop d\'exemplaires':'')+'</span></span><span>×'+n+'</span><span><button data-rm="'+esc(c.r)+'">−</button><button data-add="'+esc(c.r)+'">+</button></span></div>').join('')}
- if(d.uniques.length)h+='<h3>Uniques ('+d.uniques.length+')</h3>'+d.uniques.map((u,i)=>'<div class="li"><span class="fd" style="background:var(--'+esc(u.f)+')"></span><span>'+esc(u.n)+' <span class="x">unique</span></span><span>×1</span><span><button data-urm="'+i+'">−</button></span></div>').join('');
+ if(d.uniques.length)h+='<h3>Uniques ('+d.uniques.length+')</h3>'+d.uniques.map((u,i)=>'<div class="li"><span class="fd" style="background:var(--'+esc(u.f)+')"></span><span'+(BY[u.r]?' data-pv="'+esc(u.r)+'" style="cursor:zoom-in"':'')+'>'+(BY[u.r]?cst(BY[u.r].c)+' · ':'')+esc(BY[u.r]?NM(BY[u.r]):u.n)+' <span class="x">U</span></span><span>×1</span><span><button data-urm="'+i+'">−</button></span></div>').join('');
  $('siteLink').href=$('mbPlay').href=SITEB+'play.html?deck='+deckCode(d);$('webLink').href=webHref(d);
  $('dlist').innerHTML=h||'<p class="note">Choisis un héros, puis ajoute des cartes avec le bouton +.</p>';$('dlist').classList.toggle('dvhide',DECKVIEW);
 }
@@ -745,7 +738,10 @@ async function flush(){if(!db){$('saveNote').textContent='Enregistré dans ce na
  try{for(const id of [...dirty]){dirty.delete(id);if(decks[id])await myDecks().doc(id).set(decks[id]);else await myDecks().doc(id).delete()}$('saveNote').textContent='Enregistré et partagé.'}
  catch(e){$('saveNote').textContent=e&&e.code==='invalid_argument'?'Lecture seule : tu n\'as pas le droit de modifier ces decks.':'Échec de l\'enregistrement, nouvel essai à la prochaine modification.'}saving=false}
 
-document.addEventListener('click',e=>{const hz=e.target.closest('.hz');const im=hz?hz.parentNode.querySelector('img.art'):e.target.closest('img.art');if(im){$('zoomImg').src=im.src;$('zoomImg').alt=im.alt;$('zoom').showModal();return}if(e.target.closest('#zoom')){$('zoom').close();return}const pv=e.target.closest('[data-pv]');if(pv&&!e.target.closest('button')){$('zoomImg').removeAttribute('src');imgFor(pv.dataset.pv).then(u=>{if(u)$('zoomImg').src=u});$('zoomImg').alt='';$('zoom').showModal();return}const b=e.target.closest('button');if(!b)return;const d=D();if(b.dataset.art){openArt(b.dataset.art);return}if(b.dataset.curve){CURVE=CURVE==='rc'?'c':'rc';renderDeck();return}
+// Carte agrandie (clic ou survol) : l'image nette dès qu'elle est chargée, et le vrai texte quand c'est une unique
+const hdOf=s=>/\/img\/(fr|en)\/[^\/]+\.webp/.test(s)?s.replace(/\/img\/(fr|en)\//,'/img/$1-hd/'):'';
+function bigCard(box,src,r,alt){const c=BY[r],u=!!(c&&c.u);box.classList.toggle('uqw',u);box.innerHTML='<img alt="'+esc(alt||(c?NM(c):''))+'"'+(src?' src="'+esc(src)+'"':'')+'>'+(u?uqOverlay(c):'');const im=box.firstChild,hd=hdOf(src||'');if(hd){const n=new Image();n.onload=()=>{if(im.isConnected)im.src=hd};n.src=hd}}
+document.addEventListener('click',e=>{const hz=e.target.closest('.hz');const im=hz?hz.parentNode.querySelector('img.art'):e.target.closest('img.art');if(im){bigCard($('zoomBox'),im.src,im.dataset.r,im.alt);$('zoom').showModal();return}if(e.target.closest('#zoom')){$('zoom').close();return}const pv=e.target.closest('[data-pv]');if(pv&&!e.target.closest('button')){const r=pv.dataset.pv;bigCard($('zoomBox'),'',r);imgFor(r).then(u=>{if(u)bigCard($('zoomBox'),new URL(u,location.href).href,r)});$('zoom').showModal();return}const b=e.target.closest('button');if(!b)return;const d=D();if(b.dataset.art){openArt(b.dataset.art);return}if(b.dataset.curve){CURVE=CURVE==='rc'?'c':'rc';renderDeck();return}
  if(b.dataset.uadd){const c=BY[b.dataset.uadd];if(c&&!d.uniques.some(u=>u.r===c.r)){{const x={...c};delete x._s;d.uniques.push({n:c.n,f:c.f,r:c.r,card:x})};touch();renderDeck();renderGrid()}return}
  if(b.dataset.udel){const r=b.dataset.udel;if(Object.values(decks).some(k=>(k.uniques||[]).some(u=>u.r===r))){AltAsk.say('Cet unique est encore dans un deck : retire-le du deck d’abord.','This unique is still in a deck: remove it from the deck first.');return}AltAsk.yes('Retirer cet unique de ta collection ?','Remove this unique from your collection?',['Retirer','Remove']).then(ok=>{if(ok){delete MYU[r];saveU();renderGrid()}});return}
  if(b.dataset.urmr){const i=d.uniques.findIndex(u=>u.r===b.dataset.urmr);if(i>=0){d.uniques.splice(i,1);touch();renderDeck();renderGrid()}return}
@@ -942,10 +938,10 @@ $('helpDlg').addEventListener('click',e=>{if(e.target.closest('[data-helpclose]'
  addEventListener('scroll',chk,{passive:true});addEventListener('resize',chk);chk()}
 try{$('showTxt').checked=localStorage.getItem('alt-bi-txt')==='1'}catch(e){}
 $('showTxt').addEventListener('change',()=>{try{localStorage.setItem('alt-bi-txt',$('showTxt').checked?'1':'0')}catch(e){}});
-{const hv=document.createElement('img');hv.id='hov';hv.alt='';document.body.appendChild(hv);let cur=null;
+{const hv=document.createElement('div');hv.id='hov';document.body.appendChild(hv);let cur=null;
  const place=(e)=>{const w=hv.offsetWidth||340,h=w*502/360;let x=e.clientX+24;if(x+w>innerWidth-8)x=e.clientX-24-w;let y=Math.min(Math.max(8,e.clientY-h/3),innerHeight-h-8);hv.style.left=x+'px';hv.style.top=y+'px'};
  document.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse')return;const z=e.target.closest&&e.target.closest('.hz,#heroImg');if(!z){if(cur){cur=null;hv.style.display='none'}return}if(cur===z)return;cur=z;
-  const im=z.matches('img')?z:z.parentNode.querySelector('img.art');if(!im||!im.src)return;hv.src=im.src;hv.style.display='block';place(e)});
+  const im=z.matches('img')?z:z.parentNode.querySelector('img.art');if(!im||!im.src)return;hv.style.display='block';bigCard(hv,im.src,im.dataset.r,'');place(e)});
  document.addEventListener('pointermove',e=>{if(cur)place(e)});
  document.addEventListener('scroll',()=>{cur=null;hv.style.display='none'},true)}
 start();

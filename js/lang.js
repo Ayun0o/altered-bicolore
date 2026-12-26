@@ -22,7 +22,7 @@
   }
   const SY = { J: '➜', H: '✋', R: '⤺', D: '🗑', T: '⟳', I: '∞' }, TE = { V: 'forest', M: 'mountain', O: 'water' };
   function rich(t) {
-    return esc(t).replace(/\{([A-Za-z0-9])\}/g, (m, k) => { const K = k.toUpperCase(); return TE[K] ? '<i class="sy te" style="background-image:url(img/ui/' + TE[K] + '.svg)"></i>' : SY[K] ? '<i class="sy">' + SY[K] + '</i>' : '<i class="sy co">' + K + '</i>'; })
+    return esc(t).replace(/\{([A-Za-z0-9])\}/g, (m, k) => { const K = k.toUpperCase(); return TE[K] ? '<i class="sy te" style="background-image:url(img/ui/' + TE[K] + '.svg)"></i>' : SY[K] ? '<i class="sy">' + (root.AltUniques && root.AltUniques.sym ? root.AltUniques.sym(K) : SY[K]) + '</i>' : '<i class="sy co">' + K + '</i>'; })
       .replace(/\[\[([^\]]+)\]\]/g, '<b>$1</b>').replace(/\[([^\]]+)\]/g, '<b>$1</b>').replace(/ • /g, '<br>• ');
   }
   // Phrase de la carte qui demande ce choix : ci = { r: carte, s: 'x' | 'e', i: numéro }
@@ -129,6 +129,11 @@ Une carte Tumulte est révélée.=>A Tumult card is revealed.
 → {c} est épuisée.=>→ {1} is exhausted.
 → {c} se redresse.=>→ {1} is readied.
 → {c} s’épuise.=>→ {1} is exhausted.
+→ {p} épuise {n} Orbe de Mana.=>→ {1} [exhausts|exhaust] {2} Mana Orb.
+→ {p} épuise {n} Orbes de Mana.=>→ {1} [exhausts|exhaust] {2} Mana Orbs.
+→ {c} et {c} échangent leurs boosts.=>→ {1} and {2} swap their boosts.
+→ {c} va dans le mana de son propriétaire (épuisée).=>→ {1} goes to its owner’s Mana (exhausted).
+→ aucun marqueur de terrain à déplacer.=>→ no terrain marker to move.
 → {c} est déjà épuisée.=>→ {1} is already exhausted.
 → {c} est défaussée : l’expédition reste sur place.=>→ {1} is discarded: the Expedition stays put.
 → {c} est défaussée.=>→ {1} is discarded.
@@ -171,6 +176,16 @@ Une carte Tumulte est révélée.=>A Tumult card is revealed.
 → aucune expédition possible.=>→ no valid Expedition.
 → aucun jeton à créer.=>→ no token to create.
 → {p} prépare sa prochaine carte.=>→ {1} [prepares their|prepare your] next card.
+→ prochaine carte de {p} : coûte {n} de moins.=>→ {1s} next card: costs {2} less.
+→ prochaine carte de {p} : gratuite.=>→ {1s} next card: free.
+→ prochain personnage de {p} : coûte {n} de moins.=>→ {1s} next Character: costs {2} less.
+→ prochain personnage de {p} : gratuit.=>→ {1s} next Character: free.
+→ prochain sort de {p} : coûte {n} de moins.=>→ {1s} next Spell: costs {2} less.
+→ prochain sort de {p} : gratuit.=>→ {1s} next Spell: free.
+→ prochain Permanent de {p} : coûte {n} de moins.=>→ {1s} next Permanent: costs {2} less.
+→ prochain Permanent de {p} : gratuit.=>→ {1s} next Permanent: free.
+→ prochaine carte visée de {p} : coûte {n} de moins.=>→ {1s} next matching card: costs {2} less.
+→ prochaine carte visée de {p} : gratuite.=>→ {1s} next matching card: free.
 → effet prêt pour la prochaine capacité activée ce tour.=>→ effect ready for the next ability activated this turn.
 → {p} défausse un de ses mana ({c}).=>→ {1} [discards one of their|discard one of your] Mana Orbs ({2}).
 → {p} défausse la première carte de son deck : {c}.=>→ {1} [discards the top card of their|discard the top card of your] deck: {2}.
@@ -384,6 +399,8 @@ Quelle expédition reçoit {n} boost(s) par personnage ?=>Which Expedition gets 
 Quel joueur ?=>Which player?
 Quel joueur sacrifie un personnage ?=>Which player sacrifices a Character?
 Quelle expédition sacrifier (tous ses personnages) ?=>Which Expedition to sacrifice (all its Characters)?
+{e} ({n} personnage(s))=>{1} ({2} Character(s))
+Te ravitailler ?=>Resupply?
 Te ravitailler (carte épuisée) ?=>Resupply (exhausted card)?
 Te ravitailler encore une fois (carte épuisée) ?=>Resupply once more (exhausted card)?
 La jouer gratuitement (elle devient fugace) ? Sinon elle est défaussée.=>Play it for free (it becomes Fleeting)? Otherwise it is discarded.
@@ -429,6 +446,9 @@ Défausser, ne pas avancer=>Discard, don’t move
 Épuiser un de tes permanents pour avoir les deux effets ?=>Exhaust one of your Permanents to get both effects?
 Partout sauf {r}=>Everywhere except {1}
 Gagne 1 boost=>Gains 1 boost
+Gagne Fugace=>Gains Fleeting
+Gagne Ancré=>Gains Anchored
+Gagne Endormi=>Gains Asleep
 Perd Fugace=>Loses Fleeting
 Sacrifier {c}=>Sacrifice {1}
 M’épuiser : {r}=>Exhaust me: {1}`;

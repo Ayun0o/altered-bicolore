@@ -11,6 +11,7 @@ Outil de deckbuilding non officiel pour **Altered TCG**, avec un format maison �
 - Partie à deux à distance (connexion directe entre navigateurs, avec un code), contre l'ordinateur, ou des deux côtés
 - Aventure : dix combats de plus en plus durs, un deck qui grandit, des talents
 - Règles : le moteur (`js/engine.js`) lit le texte anglais de chaque carte et applique ses effets tout seul ; quand un choix revient au joueur, la table le lui demande
+- Uniques : `uq/` contient 33 589 vraies uniques (sets 1 à 6), rangées par set et faction ; l'Aventure y pioche pour les mutations, et le moteur lit leurs effets comme ceux des autres cartes
 
 ## Format bicolore (v1)
 - Mono : règles officielles, 15 rares, 3 uniques

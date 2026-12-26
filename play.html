@@ -500,6 +500,7 @@ body[data-mood=noon] #adv::before,body[data-mood=noon] #adv::after{box-shadow:0 
 .toolsz .adv>summary{cursor:pointer;font-size:12px;color:var(--mute,#9aa0a8)}
 #costSlot:not(:empty){margin-top:6px}
 .detimg img{max-height:240px;width:auto!important;max-width:100%;display:block;margin:0 auto}
+.detimg .uqw{width:172px;max-width:100%;margin:0 auto}.detimg .uqw>img{width:100%!important;max-height:none}
 .toolsz .adv>summary{white-space:nowrap}
 
 .pdel{flex:none;opacity:.55;padding:4px 6px;border-radius:6px;font-size:14px;cursor:pointer}
@@ -627,7 +628,8 @@ body[data-mood=noon] #adv::before,body[data-mood=noon] #adv::after{box-shadow:0 
 /* Téléphone : bascule main / réserve */
 #handMini{display:none}
 @media(max-width:900px){
- body.rsvview #myStrip .sres .cards{visibility:hidden}
+ body.rsvview #myStrip .sres .cards,body.mixview #myStrip .sres .c.tgt{visibility:hidden}
+ body.mixview #hand .c:not([data-z^="reserve"])+.c[data-z^="reserve"]::before{content:var(--rsvl,"Rés.");position:absolute;left:3px;bottom:5px;z-index:3;padding:1px 5px;border-radius:7px;background:#3b2a10;border:1px solid #d9a441;color:#ffe3a8;font-size:10px;font-weight:700;line-height:1.4;white-space:nowrap;pointer-events:none}
  #handMini{position:absolute;right:6px;top:22px;z-index:5;min-height:0;padding:4px 6px;border-radius:9px;background:#000a;border:1px solid #fff3;color:#fff;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px}
  #handMini .hm{display:flex}#handMini .hm i{display:block;width:16px;aspect-ratio:360/502;border-radius:2px;background:center/cover #445;margin-left:-8px;box-shadow:0 0 0 1px #0009}#handMini .hm i:first-child{margin-left:0}
  @keyframes swapin{from{transform:translateY(-70px) scale(.45);opacity:0}to{transform:none;opacity:1}}
@@ -792,6 +794,8 @@ body.noanim .c.landed,body.noanim .c .drop,body.noanim .hand .c.drawn,body.noani
 #rogue .rgmres{display:flex;flex-direction:column;align-items:center;gap:12px;color:#fff;animation:rgpop .45s cubic-bezier(.2,.9,.3,1.2)}
 #rogue .rgmres .rgmt{font-size:20px;font-weight:800;color:#e8c46a;text-shadow:0 2px 8px #000}
 #rogue .rgmres .rgpair{display:flex;align-items:center;gap:14px}#rogue .rgmres .rgc{width:min(260px,40vw)}#rogue .rgmres .rgc:last-child{filter:drop-shadow(0 0 22px #e8c46a99)}#rogue .rgmres .rgarr{font-size:30px;color:#e8c46a}
+@media(hover:none){#rogue .rgkey{display:none}}
+@media(max-width:600px){#rogue .rgmres .rgpair{gap:8px}#rogue .rgmres .rgc:first-child{width:25vw;opacity:.85}#rogue .rgmres .rgc:last-child{width:58vw}#rogue .rgmres .rgarr{font-size:24px}}
 #rogue .rgmbar{display:block;width:180px;height:3px;border-radius:2px;background:#e8c46a;transform-origin:left;animation:rgmbar 2.6s linear forwards}
 @keyframes rgmbar{from{transform:scaleX(1)}to{transform:scaleX(0)}}@keyframes rgpop{from{transform:scale(.6);opacity:0}}
 @media(max-width:600px){#rogue .rgups{grid-template-columns:1fr}}
@@ -962,7 +966,8 @@ body[data-foe=mini1] #game .zone.exp:not(.mine),body[data-foe=mini2] #game .zone
  /* Main + consigne */
  #game .hand{right:0;padding:0 6px calc(6px + env(safe-area-inset-bottom));gap:6px;grid-template-rows:auto 54px;background:linear-gradient(transparent,#0b0d10b0 55%)}
  #game .hand .cards#hand{width:100%;max-width:none;justify-self:stretch;justify-content:center!important;overflow:visible;margin:0;padding:0!important}
- #game .hand .cards#hand.over{overflow-x:auto;overflow-y:hidden;justify-content:flex-start!important}
+ #game .hand .cards#hand.over{overflow-x:auto;overflow-y:hidden;justify-content:flex-start!important;box-sizing:content-box;padding:5px 0 5px 5px!important;margin:-5px 0 -5px -5px}
+ #game.tgh .hand .cards#hand.over{padding-right:26px!important;width:calc(100% - 31px)}
  #game .actionbox{position:absolute;left:6px;right:6px;bottom:calc(6px + env(safe-area-inset-bottom));margin:0;min-height:54px;padding:6px 8px 6px 70px!important;font-size:13.5px}
  #game .actionbox button{min-height:38px;padding:5px 14px;font-size:14px}
  #game #myMana{left:15px!important;bottom:calc(11px + env(safe-area-inset-bottom))!important}
@@ -1022,6 +1027,7 @@ body[data-foe=mini1] #game .zone.exp:not(.mine),body[data-foe=mini2] #game .zone
  #game .actionbox.choosing .chs{max-height:5.9em;overflow:auto}
  #game .actionbox.choosing .chm{float:right;margin:0 0 2px 8px;padding:1px 8px;border-radius:9px;background:#2f6fce;color:#fff;font-size:12px;font-weight:700;line-height:1.5}
  #game.tgh .hand{grid-template-rows:auto calc(var(--prh,54px) + 4px)!important}
+ #game.tgh .hand .cards#hand{padding-right:26px!important}   /* la languette du journal ne couvre plus la dernière carte */
  #game .actionbox:has(>.qks){display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:7px 8px;background:#1c180cf7}
  #game .actionbox>.qks{grid-column:1/-1;margin-left:-62px;width:calc(100% + 62px)}
  #pickBox{right:0;top:44px;bottom:calc(var(--prh,54px) + 14px);background:#0b0d10e8}
@@ -1181,23 +1187,23 @@ body.rgon{overflow-x:clip}
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/i18n.js?v=1798246416"></script>
-<script src="js/uniques.js?v=1795785407"></script>
+<script src="js/i18n.js?v=1798250823"></script>
+<script src="js/uniques.js?v=1798250823"></script>
 <script src="js/dlg.js?v=1798246416"></script>
 <script src="js/cloud.js?v=1798246416"></script>
 <script src="js/formats.js?v=1795801233"></script>
-<script src="js/engine.js?v=1798246945"></script>
+<script src="js/engine.js?v=1798250823"></script>
 <script src="js/ai.js?v=1798246945"></script>
 <script src="js/net.js?v=1795785407"></script>
-<script src="js/rogue.js?v=1798246416"></script>
-<script src="js/lang.js?v=1798245437"></script>
+<script src="js/rogue.js?v=1798250823"></script>
+<script src="js/lang.js?v=1798250823"></script>
 <script src="js/fx.js?v=1798241211"></script>
-<script src="js/play.js?v=1798246945"></script>
+<script src="js/play.js?v=1798250823"></script>
 <script>
 (function(){const b=document.body,t=document.getElementById('sideTab'),bg=document.getElementById('sideBg'),log=document.getElementById('log');
  t.onclick=()=>{b.classList.add('sideopen');t.classList.remove('new')};bg.onclick=()=>b.classList.remove('sideopen');
  if(log)new MutationObserver(()=>{if(!b.classList.contains('sideopen'))t.classList.add('new')}).observe(log,{childList:true});
- document.getElementById('side').addEventListener('click',e=>{const x=e.target.closest('button[data-tool],button[data-do],button[data-act]');if(x&&matchMedia('(max-width:900px)').matches)setTimeout(()=>b.classList.remove('sideopen'),150)});
+ document.getElementById('side').addEventListener('click',e=>{const x=e.target.closest('button[data-tool],button[data-do],button[data-act]');if(x&&!/^(lex|token|discard)$/.test(x.dataset.tool||'')&&matchMedia('(max-width:900px)').matches)setTimeout(()=>b.classList.remove('sideopen'),150)});
 })();
 </script>
 <script>document.getElementById('bSolo2').onclick=()=>document.getElementById('bSolo').click();</script>

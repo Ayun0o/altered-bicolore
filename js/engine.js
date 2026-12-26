@@ -50,7 +50,7 @@
     return o;
   });
   const KWC = new WeakMap(); const NOKW = kwText('');
-  function kw(card) { if (!card) return NOKW; let k = KWC.get(card); if (!k) { k = kwText((card.xe || '') + '\u0001' + (card.ee || '')); KWC.set(card, k); } return k; }
+  function kw(card) { if (!card) return NOKW; let k = KWC.get(card); if (!k) { k = kwText(uqn(card.xe || '') + '\u0001' + uqn(card.ee || '')); KWC.set(card, k); } return k; }
   function newGame(opts) {
     const rnd = opts.rnd || Math.random;
     const tum = shuffle([[['F'], ['M', 'W']], [['M'], ['F', 'W']], [['W'], ['F', 'M']]], rnd).map(p => rnd() < 0.5 ? p : p.slice().reverse());
@@ -174,6 +174,8 @@
     c = c.trim(); let m; if (/ or if /.test(c)) return evalMore(s, p, self, c, ctx || {});
     const P = s.players[p], O = s.players[1 - p];
     const e = expOf(s, self) || ctx.e;
+    // « vous contrôlez… » : compté avec la même lecture des noms que les cibles
+    if ((m = c.match(/^you control (?:(another)|(an?|one|two|three|four|five|six|\d+)(?: or more)?) (other )?(.+)$/)) && !/ and /.test(c)) { const n = countNp(s, p, self, (m[1] || m[3] ? 'other ' : '') + m[4] + ' you control', ['exp', 'lm']); if (n !== null) return n >= (m[1] ? 1 : nw(m[2])); }
     if ((m = c.match(/^you control (a|an|one|two|three|four|five|\d+)(?: or more)? (another |other )?(.+)$/)) && NOUN(m[3])) { const n = nw(m[1]); return controlled(s, p, (m[2] ? 'another ' : '') + m[3], db, self).filter(id => !m[2] || id !== self).length >= n; }
     if ((m = c.match(/^you don't control (?:a|an|any) (.+)$/))) return controlled(s, p, m[1], db, self).length === 0;
     if (/^your opponent is first player$/.test(c)) return s.first !== p;
@@ -282,7 +284,7 @@
   function expsOf(s, id, dflt) { const w = where(s, id); if (!w || w.z !== 'exp') return dflt ? [dflt] : []; return kwOf(s, id, 'gigantic', null, w) ? ['H', 'C'] : [w.e]; }
   const hasD = (s, id) => /\{D\}\s*:/i.test(fiche(s, id).ee || '');
   function pool(s, p, z) { const P = s.players[p]; return [].concat(z.includes('exp') ? P.exp.H.concat(P.exp.C) : [], z.includes('lm') ? P.lm : [], z.includes('reserve') ? P.reserve : [], z.includes('hand') ? P.hand : []); }
-  const countNp = (s, p, self, x, z) => { const o = np(x); if (!o) return null; const f = Object.assign({}, o.f, { z }); return pool(s, p, z).filter(id => fits(s, p, self, f, id, null, 1) === null).length; };
+  const countNp = (s, p, self, x, z) => { const o = np(x); if (!o) return null; if (o.f.any && o.f.z) z = o.f.z; const f = Object.assign({}, o.f, { z }); return pool(s, p, z).filter(id => fits(s, p, self, f, id, null, 1) === null).length; };
 
   // Résultat du dernier dé : une carte a pu l'augmenter depuis le lancer
   const rollOf = (s, ctx) => s.rolled != null ? s.rolled : (ctx && ctx.roll) || 0;
@@ -332,7 +334,7 @@
     if ((m = c.match(/^(?:its|the) (hand|base|reserve) cost (?:is|was) \{(\d+)\} or (more|less)$/))) { if (!I) return false; const v = { hand: I.hc, base: I.bc, reserve: I.rc }[m[1]]; return m[3] === 'more' ? v >= +m[2] : v <= +m[2]; }
     if (/^you control it$/.test(c)) return !!I && I.p === p; if (/^it was done$/.test(c)) return !!I && !!I.done;
     if ((m = c.match(/^you (?:put|discarded) an? (.+?)(?: in reserve)? this way$/))) { const L = ctx.li; const x = m[1].match(/^(.+?)(?: with reserve cost \{(\d+)\} or less)?$/), w = x[1]; if (!(w in TYW) && !SUBS.includes(w)) return null; return !!L && (w === 'card' || (TYW[w] === 'C' ? L.t === 'CHARACTER' : TYW[w] === 'S' ? L.t === 'SPELL' : TYW[w] === 'P' ? /PERMANENT/.test(L.t) : L.sub.includes(w))) && (x[2] == null || L.rc <= +x[2]); }
-    if ((m = c.match(/^it(?:'s| is| was|( wasn't| isn't|'s not| is not)) (.+)$/))) {
+    if ((m = c.match(/^it(?:( wasn't| isn't|'s not| is not)|'s| is| was) (.+)$/))) {
       const w = m[2]; let v = null, k;
       if ((k = w.match(/^in (\{[vmo]\})$/))) v = !!I && I.terr.includes(TER[k[1]]);
       else if (w === 'facing me') v = !!I && I.z === 'exp' && I.p !== p && expsOf(s, self, e).includes(I.e);
@@ -342,9 +344,39 @@
       else if (w === 'in your reserve') v = !!I && I.z === 'reserve' && I.p === p;
       else if (w === 'the only card in their reserve') v = !!I && I.only;
       else if ((k = w.match(/^an? (.+)$/)) && (k[1] in TYW || SUBS.includes(k[1]))) { const y = TYW[k[1]]; v = !!I && (y === 'C' ? I.t === 'CHARACTER' : y === 'S' ? I.t === 'SPELL' : y === 'P' ? /PERMANENT/.test(I.t) : I.sub.includes(k[1])); }
+      if (v === null && (k = w.match(/^an? (.+)$/))) v = isA(s, I, k[1]);
       return v === null ? null : m[1] ? !v : v;
     }
+    // Tournures des uniques
+    if ((m = c.match(/^(.+?) or (you (?:control|have) .+|there's .+|i'm .+)$/))) { const a = evalCond(s, p, self, m[1], DBX, ctx), b = evalCond(s, p, self, m[2], DBX, ctx); if (a !== null && b !== null) return a || b; }
+    if (/^i'm facing zero or one character$/.test(c)) return expsOf(s, self, e).reduce((a, x) => a + O.exp[x].filter(id => isChar(s, id)).length, 0) <= 1;
+    if ((m = c.match(/^you have at most (\w+) mana orbs$/))) return P.mana.length <= nw(m[1]);
+    if (/^there's a card with no \{d\} ability in your reserve$/.test(c)) return P.reserve.some(id => id !== s.res && !hasD(s, id));
+    if ((m = c.match(/^there's (an?|another) (.+?) in your expeditions or your reserve$/))) { const n = countNp(s, p, self, (m[1] === 'another' ? 'other ' : '') + m[2], ['exp', 'reserve']); if (n !== null) return n > 0; }
+    if ((m = c.match(/^there are at most (\w+) cards in your discard pile$/))) return P.discard.filter(id => id !== s.res).length <= nw(m[1]);
+    if (/^there are no characters in the expedition i'm played in$/.test(c)) return !!ctx.e && !P.exp[ctx.e].some(id => id !== self && isChar(s, id));
+    if (/^none of your expeditions (?:is|are) (?:\[\[)?ascended(?:\]\])?$/.test(c)) return !(P.asc && (P.asc.H || P.asc.C));
+    if (/^an opponent is first player$/.test(c)) return s.first !== p;
+    if ((m = c.match(/^an opponent controls (\w+) characters or more$/))) return pool(s, 1 - p, ['exp']).filter(id => isChar(s, id)).length >= nw(m[1]);
+    if ((m = c.match(/^an opponent controls an? (.+)$/))) { const n = countNp(s, 1 - p, self, m[1] + ' you control', ['exp', 'lm']); if (n !== null) return n > 0; }
+    if (/^no \{d\} abilities were activated this turn$/.test(c)) return !((s.tc || {}).d > 0);
+    if ((m = c.match(/^i have (\d+) or more boosts$/))) return !!C && C.boost >= +m[1];
+    if (/^there's a card in your landmarks$/.test(c)) return P.lm.length > 0; if (/^there's at most one card in your landmarks$/.test(c)) return P.lm.length <= 1;
+    if (/^your hand is empty$/.test(c)) return P.hand.filter(id => id !== s.res).length === 0;
+    if (/^i'm the only character in my expedition$/.test(c)) return !!e && !pool(s, p, ['exp']).some(id => id !== self && isChar(s, id) && expsOf(s, id).includes(e));
+    if ((m = c.match(/^there's (a|another) character in each of your expeditions$/))) return ['H', 'C'].every(x => pool(s, p, ['exp']).some(id => (m[1] === 'a' || id !== self) && isChar(s, id) && expsOf(s, id).includes(x)));
+    if ((m = c.match(/^an opponent's (hand|reserve) contains more cards than yours$/))) { const L = X => X[m[1]].filter(id => id !== s.res).length; return (O.handCount != null && m[1] === 'hand' ? O.handCount : L(O)) > L(P); }
+    if ((m = c.match(/^your (hero|companion) expedition is behind$/))) return behind(s, p, m[1] === 'hero' ? 'H' : 'C');
+    if ((m = c.match(/^there are (\w+) or more cards in your discard pile$/))) return P.discard.filter(id => id !== s.res).length >= nw(m[1]);
+    if ((m = c.match(/^it(?:'s| is)( not)? an? (.+)$/))) { const v = isA(s, I, m[2]); if (v !== null) return m[1] ? !v : v; }
     return null;
+  }
+  // La carte regardée (révélée, visée, défaussée…) correspond-elle à « un Robot ou un Permanent », « un Personnage avec une statistique de base de 0 »… ?
+  function isA(s, I, x) {
+    const o = np(x); if (!o) return null; if (!I) return false; const f = o.f, c = s.cards[I.id], T = I.t, ty = y => y === 'C' ? T === 'CHARACTER' : y === 'P' ? /PERMANENT/.test(T) : y === 'S' ? T === 'SPELL' : y === 'L' ? T === 'LANDMARK_PERMANENT' || T === 'PERMANENT' : y === 'E' ? T === 'EXPEDITION_PERMANENT' : true;
+    if (f.ty && !ty(f.ty)) return false; if (f.sub && !f.sub.some(y => I.sub.includes(y)) && !(f.ortype && ty(f.ortype))) return false; if (f.nsub && f.nsub.some(y => I.sub.includes(y))) return false;
+    if (f.bst != null && !((c && c.tok ? c.tok.p : fiche(s, I.id).p) || []).some(v => num(v) === f.bst)) return false;
+    const v = f.bc ? I.bc : I.hc; if (f.max != null && v > f.max) return false; if (f.min != null && v < f.min) return false; if (f.rmax != null && I.rc > f.rmax) return false; if (f.rmin != null && I.rc < f.rmin) return false; return true;
   }
   function perMore(s, p, self, w, ctx) {
     const P = s.players[p], O = s.players[1 - p]; let m; const e = expOf(s, self) || ctx.e || null;
@@ -356,18 +388,67 @@
     if (/^cards? in target player's reserve$/.test(w)) return Math.max(P.reserve.length, O.reserve.length);
     if ((m = w.match(/^cards? in your (landmarks|reserve|hand|discard pile)$/))) return P[{ landmarks: 'lm', reserve: 'reserve', hand: 'hand', 'discard pile': 'discard' }[m[1]]].length;
     if ((m = w.match(/^my (\w+) counters?$/)) || (m = w.match(/^my number of (\w+) counters$/))) return ctrOf(s, self, m[1]);
+    if (/^cards? with my name in your discard pile$/.test(w)) { const n = (fiche(s, self).en || '?'); return P.discard.filter(id => id !== self && fiche(s, id).en === n).length; }
+    if (/^mana orbs? in your mana zone$/.test(w)) return P.mana.length;
     if ((m = w.match(/^"(.+?)" in your discard pile$/))) return P.discard.filter(id => (fiche(s, id).en || '').toLowerCase() === m[1]).length;
     if ((m = w.match(/^(other )?(.+?) in your expeditions$/))) { const n = countNp(s, p, self, (m[1] || '') + m[2], ['exp']); if (n !== null) return n; }
+    if ((m = w.match(/^(.+?) in your landmarks$/))) { const n = countNp(s, p, self, m[1], ['lm']); if (n !== null) return n; }
     if ((m = w.match(/^(other )?(.+?) in my expedition$/)) && e) { const o = np(m[2]); if (o) return P.exp[e].filter(id => (!m[1] || id !== self) && fits(s, p, self, Object.assign({}, o.f, { z: ['exp'] }), id, null, 1) === null).length; }
     return null;
   }
   // Compteurs d'une carte (ou ceux qu'elle avait en étant jouée : un sort quitte la Réserve avant d'agir)
   function ctrOf(s, id, n) { const c = s.cards[id]; if (!c) return 0; return (c.ctr && c.ctr[n]) || (s.was && s.was.id === id && s.was.ctr && s.was.ctr[n]) || 0; }
 
+  // ---------- Tournures des cartes uniques ----------
+  // Les uniques disent la même chose que les autres cartes, mais autrement (« other than me », « If … : », « …, otherwise … ») :
+  // on ramène leur texte aux tournures habituelles avant de le lire. Le nombre de paragraphes ne change jamais.
+  const UQR = [
+    // « sinon il gagne 1 boost » : la cible se choisit aussi quand on ne paie pas
+    [/\b([Tt]arget Character) gains (\d+ boosts?), otherwise it gains (\d+ boosts?)/g, '$1 gains $2, otherwise target Character gains $3'],
+    // Quelques fiches de la base mélangent les langues
+    [/\[Sabotez\]/g, '[Sabotage]'], [/\[Ravitaillez\]/g, '[Resupply]'], [/\[\[Endormi\]\]/g, '[[Asleep]]'], [/\[\[Ancré\]\]/g, '[[Anchored]]'], [/\[\[Fugace\]\]/g, '[[Fleeting]]'], [/\[\[Boostés?\]\]/g, '[[Boosted]]'], [/\[Défenseur\]/g, '[Defender]'], [/\[Aguerri\]/g, '[Seasoned]'], [/\[1\/1\/1 Recrue Ordis\]/g, '[Ordis Recruit 1/1/1]'],
+    [/\bone or more of your \[\[Ascended\]\] Expeditions\b/g, 'one or more of your Ascended Expeditions'], [/\bWhen (an? \[\[(?:Boosted|Anchored)\]\] Character would leave my Expedition during the Afternoon), it loses its boosts instead\b/g, 'If $1, it loses all its boosts instead'], [/\bWhen (an? \[\[Anchored\]\] Character would leave my Expedition during the Afternoon, it loses)/g, 'If $1'],
+    // « autre que moi »
+    [/\bup to (one|two|three) target ((?:(?!\btarget\b)[^.,:;—])*?) other than me\b/gi, 'up to $1 other target $2'],
+    [/\btarget (?!an? )((?:(?!\btarget\b|\beach\b|\band\b)[^.,:;—])*?) other than me\b/g, 'another target $1'], [/\bTarget (?!an? )((?:(?!\btarget\b|\beach\b)[^.,:;—])*?) other than me\b/g, 'Another target $1'],
+    [/\b(another target .+?) in play or in reserve\b/gi, '$1 in play or in Reserve'],
+    [/\b(one|two|three|four|five) or more ((?:(?!\bor\b)[^.,:;—])*?) other than me\b/gi, '$1 or more other $2'],
+    [/\b(each|per|all) ((?:(?!\beach\b|\bper\b)[^.,:;—])*?) other than me\b/gi, '$1 other $2'],
+    [/\b(a|an) ((?:(?!\ban?\b)[^.,:;—])*?) other than me\b/g, 'another $2'], [/\b(A|An) ((?:(?!\ban?\b)[^.,:;—])*?) other than me\b/g, 'Another $2'],
+    [/\b((?:Characters|Plants|Robots|Animals|Artists|Bureaucrats|Soldiers|Permanents|Companions|Cards|[A-Z][a-z]+s)(?: (?!and\b|or\b)[^.,:;—]*?)?) other than me\b/g, 'other $1'],
+    // « …, sinon … »
+    [/\b((?:If|Unless|On an? \d\+)[^.:]*: [^.]*?), otherwise,? ([^.]+)/g, '$1. Otherwise, $2'],
+    [/, draw it, otherwise /g, ', draw it. Otherwise, '], [/\bIf it's (an? [^.,]+), draw it; if not, \[Resupply\] it\b/gi, "If it's $1, draw it. If it's not $1, put it in Reserve"],
+    // « Si… : »
+    [/\b((?:If|Unless|On an? \d(?:\+|-\d)?|After Rest|For each)\b(?:(?!Signature)[^.:;"])*?): (?=[^\s•])/g, '$1, '],
+    // « …, sinon n'en créez qu'un » : le jeton est nommé en toutes lettres
+    [/\b(create (an? \[[^\]]+\](?: \w+)? token) in each of your Expeditions)\. Otherwise, create one in (?:mine|my Expedition)\b/gi, '$1. Otherwise, create $2 in my Expedition'],
+    [/\b(create (an? \[[^\]]+\](?: \w+)? token) in your Landmarks)\. Otherwise, create one in each player's Landmarks\b/gi, "$1. Otherwise, create $2 in each player's Landmarks"],
+    [/\b(create two (\[[^\]]+\](?: \w+)?) tokens in ([^.]+))\. Otherwise, create only one\b/gi, '$1. Otherwise, create a $2 token in $3'],
+    // Cibles
+    [/\btarget Permanent or target card in Reserve\b/g, 'target Permanent in play or target card in Reserve'], [/\ba Character or an Expedition Permanent\b/g, 'a Character or Expedition Permanent'],
+    [/\b(Target a Character facing me\. I gain its) subtype and X\b/g, '$1 subtypes and X'],
+    [/\b(Take control of target [^.]*?Permanent[^.]*?)\. If it's an Expedition Permanent, it joins my Expedition\b/g, "$1, putting it in my Expedition if it's an Expedition Permanent"],
+    [/\bcreate (an? \[(?:Manaseed|Aerolith)\] token) in their Landmarks\b/g, "create $1 in its owner's Landmarks"], [/ in its owner's Companion Expedition\b/g, ' in the Companion Expedition of its owner'],
+    [/\bAn Expedition facing mine moves backwards\b/g, 'The Expedition facing me moves backwards'], [/\bI activate its \{r\} abilities as if they were mine\b/g, 'I activate all of its {r} abilities as if they were mine'],
+    [/\bput it into its owner's Mana zone\b/gi, "put it in its owner's Mana zone"],
+    [/\b(sacrifice any number of Permanents), I gain that many boosts\b/g, '$1 to give me that many boosts'],
+    [/\bTarget up to (one|two|three) Permanents you control, they activate their \{j\} abilities\b/g, 'Activate the {j} abilities of up to $1 target Permanents you control'], [/\bEach (other )?(Permanent|Character) you control may activate its \{j\} abilities\b/g, 'For each $1$2 you control, you may activate its {j} abilities'],
+    // Capacités permanentes
+    [/, Play me for \{(\d+)\} less(?=\.|$)/g, ', I cost {$1} less'], [/\binstead look at the top two cards of your deck\b/g, 'instead reveal the top two cards of your deck'],
+    [/\bI am \[Tough X\], where X\b/g, '[Tough X], where X'], [/\bit can't move forward except due to\b/g, "it can't move forward during Dusk except due to"],
+    [/\bCards in play or in Reserve that already have counters can't gain more\b/g, "Cards in play or in Reserve with counters can't gain counters"],
+    [/\bother Cards cost \{(\d+)\} (more|less) to play from Reserve\b/gi, 'cards played from Reserve cost {$1} $2'], [/\bpay \{(\d+)\} less to play other (\w+) from your Reserve\b/gi, 'you may play $2 from your Reserve for {$1} less'],
+    // Conditions
+    [/\byou control no (\w+?)s\b/gi, "you don't control a $1"], [/\bone or more of your Expeditions (?:is|are) \[\[Ascended\]\]/gi, 'one or more of your Expeditions is Ascended'],
+    [/\bother ([A-Z]\w+) cost \{(\d+)\} less to play from your Reserve\b/g, 'you may play $1 from your Reserve for {$2} less']
+  ];
+  const uqn = memo(t => { let x = t.replace(/\u00a0/g, ' '); if (!/other than me|otherwise|: |; if not|target card in|facing m|Tough X|except due|already have|control no|Ascended|sacrifice any|joins my|\bits \{r\}|• On|, it |their Landmarks|owner's|subtype and|less to play|\[Sabotez|\[Ravit|\[Endor|\[Ancr|\[Fugace|\[Boost|\[Défen|\[Aguerri|Recrue|would leave|create one|create only|instead look at|activate |Play me/.test(x)) return t; for (const [re, b] of UQR) x = x.replace(re, b); return x; });
+
   // ---------- Effets automatiques ----------
   // Découpe le texte anglais en clauses ; chaque clause a ses déclencheurs ({J} joué, {H} depuis la main, {R} depuis la réserve).
-  const clausesOf = memo(t0 => {
-    const t = t0.replace(/\u00a0/g, ' ').replace(/#/g, '').replace(/\[\]/g, '').replace(/\s*\([^)]*\)/g, '');
+  const clausesOf = memo(t00 => {
+    const t0 = uqn(t00.replace(/\[\]/g, '')), t = t0.replace(/\u00a0/g, ' ').replace(/#/g, '').replace(/\[\]/g, '').replace(/\s*\([^)]*\)/g, '');
     const out = [];
     for (const x of t.split(/\s{2,}/).map(x => x.trim()).filter(Boolean)) {
       const L = out[out.length - 1];
@@ -483,7 +564,7 @@
     if ((m = b.match(/^the next character you play this turn gains (\d+) boosts? and \[\[(asleep|anchored)\]\]$/))) return { k: 'seq', list: [{ k: 'nextBoost', t: 'character', n: +m[1] }, { k: 'nextFlag', f: m[2], max: null }] };
     if (/^\[resupply\], then \[resupply\] again$/.test(b)) return { k: 'seq', list: [{ k: 'resupply' }, { k: 'resupply' }] };
     if (/^each player \[resupplies\]$/.test(b)) return { k: 'seq', list: [{ k: 'resupply' }, { k: 'oppResupply' }] };
-    if (/^target opponent may \[exhausted resupply\]$/.test(b)) return { k: 'oppResupply', ex: true };
+    if (/^target opponent may \[exhausted resupply\]$/.test(b)) return { k: 'oppMayResup', n: 1 };
     if (/^each player discards their hand, then draws three cards$/.test(b)) return { k: 'wheel', n: 3 };
     if (/^all characters you control switch expeditions$/.test(b)) return { k: 'allSwitch' };
     if ((m = b.match(/^(each other characters? you control gains?|characters you control gain|([a-z]+)s you control gain) (\d+) boosts?$/))) return { k: 'allBoost', n: +m[3], other: /other/.test(m[1]), sub: m[2] && !/^character/.test(m[2]) ? m[2] : null };
@@ -702,7 +783,8 @@
       break;
     }
     // Nom
-    if ((m = cut(/^ (?:characters? or permanents?|characters? and permanents?|targets?, characters or permanents)(?= |$)/))) f.ty = 'CP';
+    if (cut(/^ landmarks?(?! permanent)(?= |$)/)) { f.any = true; f.z = ['lm']; }
+    else if ((m = cut(/^ (?:characters? or permanents?|characters? and permanents?|targets?, characters or permanents)(?= |$)/))) f.ty = 'CP';
     else if (cut(/^ character or expedition permanent(?= |$)/)) f.ty = 'CE';
     else if ((m = cut(/^ (landmark permanents?|expedition permanent|characters?|permanents?|spells?|cards?)(?= |$)/))) { if (TYW[m[1]] !== '*') f.ty = TYW[m[1]]; else f.any = true; }
     else if (cut(/^ tokens?(?= |$)/)) f.tok = true;
@@ -811,6 +893,7 @@
     if ((m = x.match(/^its subtypes and x boosts, where x equals its highest statistic$/))) return [{ k: 'boostLi', sub: 1 }];
     if ((m = x.match(/^(\d+) boosts? per (.+?)(?:, up to a max of (\d+)(?: boosts? on me)?)?$/)) && perKnown(m[2])) return [W === 'me' ? { k: 'boostPer', n: +m[1], per: m[2], max: m[3] ? +m[3] : null } : { k: 'perN', per: m[2], acts: [B('N')] }];
     if ((m = x.match(/^(\w+) (\w+) counters?(?:, up to a max of (\d+))?$/)) && nw(m[1]) && !/boost/.test(m[2]) && W === 'me') return [{ k: 'ctr', n: nw(m[1]), name: m[2], max: m[3] ? +m[3] : null }];
+    if (W === 'it' && (m = x.match(/^\[\[(\w+)\]\], \[\[(\w+)\]\],? or \[\[(\w+)\]\]$/))) return [{ k: 'options', n: 1, opts: [m[1], m[2], m[3]].map(f => ({ label: 'Gagne ' + ({ fleeting: 'Fugace', anchored: 'Ancré', asleep: 'Endormi' })[f], acts: [{ k: 'itF', f }] })) }];
     if ((m = x.match(/^(.+?),? (?:and|then)(?: (gains?|loses?))? (.+)$/))) { const a = gain(m[1], W), b = /^lose/.test(m[2] || '') ? lose(m[3], W) : gain(m[3], W); return a && b ? a.concat(b) : null; }
     return null;
   }
@@ -841,7 +924,7 @@
     if (/^put it in reserve$/.test(q)) return [{ k: 'itRes' }];
     if (/^you may then put it in your hand$/.test(q)) return [ask([{ k: 'itHand' }])];
     if (/^(?:it|she|he) activates its \{j\} abilities$/.test(q)) return [{ k: 'itJ', tr: 'j' }];
-    if (/^it activates (?:its|one of its) \{(d|r)\} abilit(?:y|ies)$/.test(q)) return [{ k: 'itJ', tr: q.match(/\{(d|r)\}/)[1] }];
+    if (/^it activates (?:its|one of its) \{(d|r)\} abilit(?:y|ies)$/.test(q)) return [Object.assign({ k: 'itJ', tr: q.match(/\{(d|r)\}/)[1] }, /one of its/.test(q) ? { one: 1 } : {})];
     if (/^(?:i activate one of its \{r\} abilities as if it (?:was|were) mine)$/.test(q)) return [{ k: 'asMine' }];
     if (/^its (?:controller|owner) draws a card$/.test(q)) return [{ k: 'whoDraws', own: /owner/.test(q) }];
     if ((m = q.match(/^its (controller|owner) (\[exhausted resupplies\]|\[resupplies\])$/))) return [{ k: 'whoResup', own: m[1] === 'owner', ex: /exhausted/.test(m[2]) }];
@@ -849,6 +932,10 @@
     if (/^(?:you )?take control of it$/.test(q)) return [{ k: 'itTake' }];
     if ((m = q.match(new RegExp('^create ' + TOKRE + ' in (its expedition|the companion expedition of its owner|each of those characters\' expeditions)$')))) return [{ k: 'tokIt', tok: TOK(m[2], m[3], m[4], m[5], m[6]), at: /companion/.test(m[7]) ? 'ownC' : 'its' }];
     if ((m = q.match(/^create an? \[(aerolith|manaseed)\] token in (its controller's|its owner's|that player's) landmarks$/))) return [{ k: 'lmIt', n: cap(m[1]) }];
+    if ((m = q.match(/^we both gain (.+)$/)) && !/^\[\[/.test(m[1])) { const a = gain(m[1], 'it'), b = gain(m[1], 'me'); return a && b && a.concat(b); }
+    if (/^put it in its owner's mana zone$/.test(q)) return [{ k: 'itMana' }];
+    if (/^it activates one of its \{j\} abilities$/.test(q)) return [{ k: 'itJ', tr: 'j', one: 1 }];
+    if (/^i activate all of its \{r\} abilities as if they were mine$/.test(q)) return [{ k: 'asMine', all: 1 }];
     if (/^we both gain \[\[(\w+)\]\]$/.test(q)) { const f = q.match(/\[\[(\w+)\]\]/)[1]; return [{ k: 'itF', f }, { k: 'selfFlag', f, v: true }]; }
     if (/^you may (?:immediately )?play it for free(?: and it gains \[\[fleeting\]\])?$/.test(q)) return [ask([{ k: 'playId', free: 1, noH: 1, fl: /fleeting/.test(q) }])];
     if ((m = q.match(/^you may (?:immediately )?play it for \{(\d+)\} less$/))) return [{ k: 'playId', less: +m[1], opt: 1 }];
@@ -869,9 +956,10 @@
   function verb(x) {
     let m, o;
     const t = (s, act, ex) => { o = np(s); return o ? TG(o, act, ex) : null; };
-    if ((m = x.match(/^discard (.+)$/)) && !/ at random|the top card|the rest|the other|all other|your hand|^discard (?:each|all)/.test(x)) return t(m[1], { k: 'discard' });
+    if ((m = x.match(/^discard (.+)$/)) && !/ at random|the top|the rest|the other|all other|^discard your hand|^discard (?:each|all)/.test(x)) return t(m[1], { k: 'discard' });
     if ((m = x.match(/^sacrifice (.+)$/)) && !/^sacrifice (?:me|it|all)/.test(x)) { o = np(m[1]); if (!o) return null; o.f = Object.assign({ who: 'me' }, o.f); if (!o.f.ty && o.f.tok && !o.f.sub) o.f.z = PLAY; return TG(o, { k: 'discard', sac: true }); }
     if ((m = x.match(/^exhaust (?:a permanent (?:you|they) control or a card in (?:your|their) reserve)$/))) return { k: 'choose', kind: 'flt', f: { or: [{ z: PLAY, ty: 'P', who: 'me', nex: 1 }, { z: ['reserve'], who: 'me', nex: 1 }] }, act: { k: 'flag', f: 'ex' } };
+    if (/^ready target permanent in play or target card in reserve$/.test(x)) return { k: 'choose', kind: 'flt', f: { or: [{ z: PLAY, ty: 'P', ex: true }, { z: ['reserve'], ex: true }] }, act: { k: 'flag', f: 'ex', ready: true } };
     if (/^exhaust target permanent in play or target card in reserve$/.test(x)) return { k: 'choose', kind: 'flt', f: { or: [{ z: PLAY, ty: 'P', nex: 1 }, { z: ['reserve'], nex: 1 }] }, act: { k: 'flag', f: 'ex' } };
     if ((m = x.match(/^exhaust (.+)$/)) && !/^exhaust (?:me|it|all)/.test(x)) { o = np(m[1]); return o ? TG(Object.assign(o, { f: Object.assign({}, o.f, { nex: 1 }) }), { k: 'flag', f: 'ex' }) : null; }
     if ((m = x.match(/^ready (.+)$/)) && !/mana orb|^ready (?:me|it|all)/.test(x)) { o = np(m[1]); return o ? TG(Object.assign(o, { f: Object.assign({}, o.f, { ex: true }) }), { k: 'flag', f: 'ex', ready: true }) : null; }
@@ -880,6 +968,7 @@
     if ((m = x.match(/^return (.+?) to the top of its owner's deck$/))) return t(m[1], { k: 'toDeckTop' });
     if ((m = x.match(/^put (.+?) in its owner's mana zone$/))) return t(m[1], { k: 'toMana' });
     if ((m = x.match(/^put (.+?) in your mana zone(, exhausted|,? as a ready mana orb)?$/)) && !/^(?:me|the top)/.test(m[1])) return t(m[1], { k: 'toMana', ready: /ready/.test(m[2] || '') ? 1 : 0 });
+    if ((m = x.match(/^put (.+?) on top of your deck$/))) return t(m[1], { k: 'toDeckTop' });
     if ((m = x.match(/^put (.+?) in reserve$/)) && !/^(?:me|it)$/.test(m[1])) return t(m[1], { k: 'toReserve' });
     if ((m = x.match(/^take control of (.+?)(?:, putting it in my expedition if it's an expedition permanent)?$/)) && m[1] !== 'it') return t(m[1], { k: 'take' });
     if ((m = x.match(/^give (\d+) boosts? to (.+)$/))) return t(m[2], { k: 'boost', n: +m[1] });
@@ -894,6 +983,8 @@
     if ((m = x.match(/^reveal (an? .+? from your hand)$/))) return t(m[1], { k: 'reveal' });
     if ((m = x.match(/^(.+?),? (?:they |it )?(?:each )?(gains?|loses?|switch(?:es)? expeditions|defects?|activates?)(?: (.+))?$/)) && !/^(?:i|we|it|they|that character|each|characters|the next|all|your|my|both|target (?:opponent|player|expedition))\b/.test(m[1])) {
       o = np(m[1]); if (!o) return null; const v = m[2];
+      // « Plants you control… gain » : un pluriel sans cible ni nombre, c'est toutes
+      if (!o.tgt && !o.opt && o.n === 1 && /^gain|^lose/.test(v)) { const w = m[1].replace(/^(?:other |exhausted |\[\[\w+\]\] |non-\w+ )+/, '').split(' ')[0]; if (w !== SING(w) && (SUBS.includes(SING(w)) || /^(?:characters|permanents|cards|tokens)$/.test(w))) { const y = /^gain/.test(v) ? gain((m[3] || '').replace(/ instead$/, ''), 'it') : lose(m[3] || '', 'it'); return y && { k: 'all', f: o.f, acts: y, ask: null }; } }
       if (/^switch/.test(v)) return TG(o, { k: 'switch' });
       if (/^defect/.test(v)) return TG(o, { k: 'defect' });
       if (/^activate/.test(v)) return /^its \{j\} abilities$/.test(m[3] || '') ? TG(o, { k: 'activateJ' }) : null;
@@ -912,6 +1003,7 @@
   const sentence = memo(q0 => {
     let q = q0, m; const one = x => { const a = parseAction(x); return a ? [a] : null; };
     { const a = one(q); if (a) return a; } { const a = itActs(q); if (a) return a; }
+    if ((m = q.match(/^after rest, (.+)$/))) { const y = chain(m[1]); return y && [{ k: 'afterRest', acts: y }]; }
     // « Si… »
     if ((m = q.match(/^if (.+?), (.+)$/))) { for (let i = m[1].length; i >= 0;) { const c = q.slice(3, 3 + i); if (condKnown(c)) { const r = q.slice(3 + i + 2), y = chain(r); if (y) return [{ k: 'if', c, t: y, o: [] }]; } const j = q.indexOf(', ', 3 + i + 1); if (j < 0) break; i = j - 3; } return null; }
     if ((m = q.match(/^unless (.+?), (.+)$/)) && condKnown(m[1])) { const y = chain(m[2]); if (y) return [{ k: 'if', c: m[1], t: [], o: y }]; }
@@ -956,11 +1048,13 @@
   const ITQ = /\b(?:it|its|they|them|that character|that player|that player's|that card|that expedition|this way|that name|the target|the hand cost|the base cost|we both|each of (?:its|those) characters|those characters'?|an ascended expedition)\b/;
   // Suite de phrases. « Si vous le faites », « Sinon », « il… » se rattachent au choix précédent.
   const chain = memo(t => {
-    const L = split(t); let out = [];
+    const L = split(t); let out = [], did = null;
     for (let i = 0; i < L.length; i++) {
       let q = L[i].replace(/^then,? /, '').replace(/^(.+[^,]) instead$/, '$1'), m; const last = lastChoice(out), prev = out[out.length - 1];
-      if ((m = q.match(/^if you (?:do|did),? (.+)$/)) || (m = q.match(/^when you do,? (.+)$/)) || (m = q.match(/^if it does,? (.+)$/))) { const y = part(m[1]); if (!y || !last) return null; attach(last, y); continue; }
+      if ((m = q.match(/^if you (?:do|did),? (.+)$/)) || (m = q.match(/^when you do,? (.+)$/)) || (m = q.match(/^if it does,? (.+)$/))) { const y = part(m[1]); if (!y || !last) return null; attach(last, y); did = topChoice(out); continue; }
       if ((m = q.match(/^if you (?:don't|can't|didn't),? (.+)$/))) { const y = part(m[1]); const top = topChoice(out); if (!y || !top) return null; if (top.k === 'options') top.opts[1].acts = top.opts[1].acts.concat(CP(y)); else top.els = (top.els || []).concat(CP(y)); continue; }
+      if ((m = q.match(/^otherwise,? (.+)$/)) && did && prev === did) { const y = part(m[1]); if (!y) return null; if (did.k === 'options') did.opts[1].acts = did.opts[1].acts.concat(CP(y)); else did.els = (did.els || []).concat(CP(y)); did = null; continue; }
+      if ((m = q.match(/^otherwise,? (.+)$/)) && prev && rollIn([prev])) { const r = [].concat(tail(rollIn([prev])) || []), l = r[r.length - 1]; if (l && l.k === 'ifR' && l.hi === 99 && l.lo > 1) { const y = part(m[1]); if (!y) return null; attach(rollIn(out), [{ k: 'ifR', lo: 1, hi: l.lo - 1, t: y }]); continue; } }
       if ((m = q.match(/^otherwise,? (.+)$/))) { const y = part(m[1]); if (!y || !prev) return null; const g = deepIf(prev); if (!g) return null; g.o = (g.o || []).concat(CP(y)); continue; }
       const R = rollIn(out); if (R && /^on an? \d|\b(?:the|die's)(?: final)? result\b|\{x\}|^when you roll/.test(q)) { const y = sentence(q.replace(/^when you roll an? (\d(?:-\d|\+)?) this way (?:—|,) /, 'on a $1, ')); if (y) { if (/^that opponent targets/.test((q.match(/this way (?:—|,) (.+)$/) || [])[1] || '') && L[i + 1] === 'exhaust it') { y[0].t[0].act = { k: 'flag', f: 'ex' }; i++; } attach(R, y); continue; } }
       // « Ciblez un personnage, puis… » : la suite dépend de cette cible
@@ -979,6 +1073,7 @@
   function itIf(q) {
     let m; if ((m = q.match(/^if (.+?), (.+?), otherwise,? (.+)$/)) && condKnown(m[1])) { const y = part(m[2]), z = part(m[3]); if (y && z) return [{ k: 'if', c: m[1], t: y, o: z }]; }
     if ((m = q.match(/^if (.+?), (.+)$/)) && condKnown(m[1])) { const y = part(m[2]); if (y) return [{ k: 'if', c: m[1], t: y, o: [] }]; }
+    if ((m = q.match(/^unless (.+?), (.+)$/)) && condKnown(m[1])) { const y = part(m[2]); if (y) return [{ k: 'if', c: m[1], t: [], o: y }]; }
     if ((m = q.match(/^(.+?),? (?:and|then) (.+)$/))) { const a = itActs(m[1]) || itIf(m[1]), b = a && (itActs(m[2].replace(/^(gains?|loses?) /, 'it $1 ')) || sentence(m[2])); if (a && b) return a.concat(b); }
     return null;
   }
@@ -991,13 +1086,40 @@
     const L = [].concat(tail(last) || []), z = L[L.length - 1]; if (z && z.k === 'if' && z.t.length && z.t[z.t.length - 1].k === 'tokIt' && y[0].k === 'options') { z.t = z.t.concat(y); return; }
     if (last.k === 'options') last.opts[0].acts = last.opts[0].acts.concat(y); else if (last.k === 'multi') { last.a.act = Object.assign({}, last.a.act); last.a.act.then = [].concat(last.a.act.then || [], y); } else if (last.k === 'eachChoose' || last.k === 'chooseOpp') { last.act = Object.assign({}, last.act); last.act.then = [].concat(last.act.then || [], y); } else then(last, y);
   }
-  const deepIf = a => { if (!a) return null; if (a.k === 'if') return a; const L = [].concat(tail(a) || []); return L.length ? deepIf(L[L.length - 1]) : null; };
+  // « Sinon » répond à la dernière condition énoncée, même rangée dans la suite d'une autre
+  const deepIf = a => { if (!a) return null; const L = [].concat(tail(a) || []), z = L.length ? deepIf(L[L.length - 1]) : null; return z || (a.k === 'if' ? a : null); };
   // Découpe en phrases, sans couper dans les guillemets
   function split(t) { const o = []; let q = false, b = ''; for (let i = 0; i < t.length; i++) { const c = t[i]; if (c === '"') q = !q; b += c; if (c === '.' && !q && (i + 1 >= t.length || t[i + 1] === ' ')) { o.push(b.slice(0, -1).trim()); b = ''; } } if (b.trim()) o.push(b.trim().replace(/\.$/, '')); return o.filter(Boolean); }
 
   // ---------- Phrases particulières ----------
-  const ATS = { 'target expedition': 'choose', 'my expedition': 'mine', 'each of your expeditions': 'both', 'your expeditions': 'both', 'your other expedition': 'other', 'another target expedition': 'elsewhere', 'another expedition': 'elsewhere', 'each expedition': 'all4', 'the expedition facing me': 'face', 'each of your [[ascended]] expeditions': 'asc', 'each of your ascended expeditions': 'asc', "each of your expeditions that's behind or tied": 'late', 'a companion expedition': 'C', 'your companion expedition': 'C', 'a hero expedition': 'H', 'your hero expedition': 'H', "an opponent's expedition": 'opp', "target opponent's companion expedition": 'oppC', "target opponent's hero expedition": 'oppH', 'that expedition': 'mine', 'it': 'mine', 'each of them': 'choose' };
+  const ATS = { 'target expedition': 'choose', 'my expedition': 'mine', 'each of your expeditions': 'both', 'your expeditions': 'both', 'your other expedition': 'other', 'another target expedition': 'elsewhere', 'another expedition': 'elsewhere', 'each expedition': 'all4', 'the expedition facing me': 'face', 'each of your [[ascended]] expeditions': 'asc', 'each of your ascended expeditions': 'asc', "each of your expeditions that's behind or tied": 'late', 'a companion expedition': 'C', 'your companion expedition': 'C', 'a hero expedition': 'H', 'your hero expedition': 'H', "an opponent's expedition": 'opp', "target opponent's companion expedition": 'oppC', "target opponent's hero expedition": 'oppH', 'target expedition controlled by an opponent': 'opp', "target expedition i'm not in": 'elsewhere', 'that expedition': 'mine', 'it': 'mine', 'each of them': 'choose' };
   const SPEC = [
+    // Effets propres aux uniques
+    [/^\[sabotage\] any number of characters with total \{([vmo])\} less than or equal to my \{[vmo]\} stat$/, m => ({ k: 'multi', n: 12, any: true, bud: { k: TERK[m[1]], me: 1 }, a: { k: 'choose', kind: 'flt', opt: true, f: { z: ['reserve'], ty: 'C' }, act: { k: 'discard' }, sab: 1 } })],
+    [/^the expedition facing me \[ascends\]$/, () => ({ k: 'ascendFace' })],
+    [/^discard all other cards from your reserve$/, () => ({ k: 'all', f: { z: ['reserve'], who: 'me', other: true }, acts: [{ k: 'itOut' }] })],
+    [/^characters you control lose their boosts$/, () => ({ k: 'all', f: { z: ['exp'], ty: 'C', who: 'me' }, acts: [{ k: 'itB', n: -99 }] })],
+    [/^target opponent may put a card from their reserve in their mana zone$/, () => ({ k: 'asOpp', acts: [{ k: 'choose', kind: 'flt', opt: true, f: { z: ['reserve'], who: 'me' }, act: { k: 'toMana' } }] })],
+    [/^each player \[resupplies\]$/, () => ({ k: 'seq', list: [{ k: 'resupply' }, { k: 'oppResupply' }] })],
+    [/^create an? \[(aerolith|manaseed)\] token in each player's landmarks$/, m => ({ k: 'seq', list: [{ k: 'lmTok', n: cap(m[1]), q: 1, opp: 0 }, { k: 'lmTok', n: cap(m[1]), q: 1, opp: 1 }] })],
+    [/^target opponent may have me switch expeditions$/, () => ({ k: 'asOpp', acts: [ask([{ k: 'selfSwitch' }])] })],
+    [/^target opponent may ready a mana orb$/, () => ({ k: 'asOpp', acts: [{ k: 'readyOrbs', n: 1 }] })],
+    [/^target opponent may return a card from their reserve to their hand$/, () => ({ k: 'asOpp', acts: [{ k: 'choose', kind: 'flt', opt: true, f: { z: ['reserve'], who: 'me' }, act: { k: 'toHand' } }] })],
+    [/^target player puts a card from their hand in reserve$/, () => ({ k: 'options', n: 1, opts: [{ label: 'Moi', acts: [{ k: 'choose', kind: 'flt', f: { z: ['hand'], who: 'me' }, act: { k: 'toReserve' } }] }, { label: 'L’adversaire', acts: [{ k: 'chooseOpp', kind: 'hand', act: { k: 'toReserve' }, label: 'Mets une carte de ta main en réserve (effet adverse)' }] }] })],
+    [/^discard a card from your hand or sacrifice a character$/, () => ({ k: 'choose', kind: 'flt', f: { or: [{ z: ['hand'], who: 'me' }, { z: ['exp'], ty: 'C', who: 'me' }] }, act: { k: 'discard', sac: true } })],
+    [/^discard target card in play with equal or lower hand cost$/, () => ({ k: 'choose', kind: 'flt', f: { z: PLAY, maxPer: 'LI' }, act: { k: 'discard' } })],
+    [/^exchange its boosts with target character in play or in reserve$/, () => ({ k: 'choose', kind: 'flt', f: { z: ['exp', 'reserve'], ty: 'C' }, act: { k: 'swapLi' } })],
+    [/^move a \{v\}, \{m\},? or \{o\} terrain marker from any region to my region$/, () => ({ k: 'moveMk' })],
+    [/^each player may \[resupply\]$/, () => ({ k: 'seq', list: [ask([{ k: 'resupply' }]), { k: 'oppMayResup', n: 1, full: 1 }] })],
+    [/^each player exhausts a card in their reserve$/, () => ({ k: 'eachChoose', f: { z: ['reserve'], who: 'me', nex: 1 }, act: { k: 'flag', f: 'ex' } })],
+    [/^each player discards their reserve, then \[resupplies\]$/, () => ({ k: 'resetRes', n: 1 })],
+    [/^draw (?:one|a) card per (.+)$/, m => perKnown(m[1]) ? { k: 'perN', per: m[1], acts: [{ k: 'draw', n: 'N' }] } : null],
+    [/^i gain (\d+) boosts? per other character in my expedition, then send them to reserve$/, m => ({ k: 'seq', list: [{ k: 'boostPer', n: +m[1], per: 'other characters in my expedition', max: null }, { k: 'all', f: { z: ['exp'], ty: 'C', myexp: true, other: true }, acts: [{ k: 'itRes' }] }] })],
+    [/^discard all other cards from play and reserve$/, () => ({ k: 'all', f: { z: ['exp', 'lm', 'reserve'], other: true }, acts: [{ k: 'itOut' }] })],
+    [/^discard the top (\w+) cards of your deck$/, m => ({ k: 'mill', n: nw(m[1]) })],
+    [/^exhaust (one|two|three|\d+) of your mana orbs$/, m => ({ k: 'exOrbs', n: nw(m[1]) })],
+    [/^(?:have )?target opponent draws? a card$/, () => ({ k: 'drawOpp' })],
+    [/^create an? \[(aerolith|manaseed)\] token in target player's landmarks$/, m => ({ k: 'options', n: 1, opts: [{ label: 'Moi', acts: [{ k: 'lmTok', n: cap(m[1]), q: 1, opp: 0 }] }, { label: 'L’adversaire', acts: [{ k: 'lmTok', n: cap(m[1]), q: 1, opp: 1 }] }] })],
     // Jouer une carte tout de suite
     [/^(?:(target opponent|each player|target player|starting with you, each player) may |you may )?(?:immediately )?play (for free )?((?:another |an? |up to (?:two|three) )[^:]+?)(?: for (?:(free)|\{(\d+)\} less(?:, down to a minimum of \{(\d+)\})?))?(?: in (?:your|their) (companion) expedition)?$/, (m, b) => {
       const o = np(m[3]) || np(m[3] + ' from your hand or your reserve'); if (!o) return null; const f = Object.assign({}, o.f); if (!/ from your /.test(m[3])) { f.z = ['hand', 'reserve']; f.who = 'me'; }
@@ -1006,7 +1128,7 @@
     }],
     [/^play for free a landmark permanent with a max hand cost of \{2\} more than the sacrificed card$/, () => ({ k: 'playNow', f: { z: ['hand', 'reserve'], who: 'me', ty: 'L', maxPer: 'LI', maxAdd: 2 }, free: 1, n: 1 })],
     [/^(you may )?\[rush\]( a character)?$/, m => ({ k: 'playNow', rush: 1, n: 1, opt: true, f: Object.assign({ z: ['hand', 'reserve'], who: 'me' }, m[2] ? { ty: 'C' } : {}) })],
-    [/^if played from your hand, it activates one of its \{r\} abilities$/, () => ({ k: 'if', c: 'played from your hand', t: [{ k: 'itJ', tr: 'r' }], o: [] })],
+    [/^if played from your hand, it activates one of its \{r\} abilities$/, () => ({ k: 'if', c: 'played from your hand', t: [{ k: 'itJ', tr: 'r', one: 1 }], o: [] })],
     [/^if you would play a card from reserve this way, you may pay its hand cost instead of its reserve cost$/, () => ({ k: 'noop', handCost: 1 })],
     [/^play me for free$/, () => ({ k: 'playMe' })], [/^also receive it$/, () => ({ k: 'giftMe' })],
     [/^reduce the cost of the next (.+?) you play this (turn|afternoon) by \{(\d+)\}$/, m => { const o = np(m[1] + ' from your hand'); return o && { k: 'next', f: fil(o.f), turn: m[2] === 'turn', less: +m[3], min: 0 }; }],
@@ -1100,7 +1222,7 @@
     [/^target a player$/, () => ({ k: 'noop' })],
     [/^your opponents can't play cards with that name this day$/, () => ({ k: 'itBan' })],
     [/^put an? \{v\}, \{m\},? or \{o\} terrain marker on target visible region$/, () => ({ k: 'options', n: 1, opts: ['F', 'M', 'W'].map(t => ({ label: ({ F: 'Marqueur Forêt', M: 'Marqueur Montagne', W: 'Marqueur Océan' })[t], acts: [{ k: 'markerChoice', t }] })) })],
-    [/^the controller of the expedition facing that illusion draws a card$/, () => ({ k: 'drawOpp' })],
+    [/^the controller of the expedition facing that (?:illusion|token|character) draws a card$/, () => ({ k: 'drawFace' })],
     [/^each permanent you control activates its \{j\} abilities$/, () => ({ k: 'eachJ', ty: 'P' })], [/^for each (?:other )?(permanent|character) you control, you may activate its \{j\} abilities$/, m => ({ k: 'eachJ', ty: TYW[m[1]], ask: 1 })],
     [/^i activate (?:one|up to two) of (?:its|their) \{r\} abilities as if (?:it was|they were) mine$/, () => ({ k: 'asMine' })],
     [/^(?:target|choose) (.+)$/, m => { const o = np(m[1]); return o && TG(o, { k: 'noop' }); }],
@@ -1117,12 +1239,17 @@
     if ((m = eff.match(/^costs \{(\d+)\} less(?:, down to a minimum of \{(\d+)\})?$/))) { a.less = +m[1]; a.min = +(m[2] || 0); return a; }
     if (/^is free$/.test(eff)) { a.free = 1; return a; }
     if (/^loses \[\[fleeting\]\]$/.test(eff)) { a.noFleet = 1; return a; }
-    if ((m = eff.match(/^activates (?:one of )?its \{r\} abilities(?:, then (gains .+))?$/))) { a.r = 1; if (m[1]) { const y = itActs('it ' + m[1]); if (!y) return null; a.acts = y; } return a; }
+    if ((m = eff.match(/^activates (one of )?its \{r\} abilities(?:, then (gains .+))?$/))) { a.r = m[1] ? 1 : 2; if (m[2]) { const y = itActs('it ' + m[2]); if (!y) return null; a.acts = y; } return a; }
+    if ((m = eff.match(/^gains (.+?) and you may have it gain (.+)$/))) { const y = gain(m[1], 'it'), z = gain(m[2], 'it'); if (!y || !z) return null; a.acts = y.concat(ask(z)); return a; }
     if ((m = eff.match(/^gains (.+)$/))) { const y = gain(m[1], 'it'); if (!y) return null; a.acts = y; return a; }
     return null;
   }
   // Textes à lire en entier (plusieurs phrases qui n'ont de sens qu'ensemble)
   const WHOLE = [
+    [/^my expedition moves backwards one region\. if it does, your other expedition moves forward one region$/, () => [{ k: 'mineBack', then: [{ k: 'otherFwd' }] }]],
+    [/^the expedition facing me moves backwards one region\. if it does, its controller moves their other expedition forward one region$/, () => [{ k: 'oppBack', swap: 1 }]],
+    [/^do this once for each card with my name in your discard pile: (.+)$/, m => { const y = chain(m[1]); return y && [{ k: 'times', per: 'cards with my name in your discard pile', acts: y }]; }],
+    [/^sacrifice (another robot or permanent|a plant or permanent)\. if you can't, (.+)$/, m => { const o = np(m[1]), y = chain(m[2]); return o && y && [{ k: 'choose', kind: 'flt', f: Object.assign({}, o.f, { z: PLAY, who: 'me' }), act: { k: 'discard', sac: true }, els: y }]; }],
     [/^roll a die, then target a character\. on a 4\+, it gains \[\[(\w+)\]\]\. on a 1-3, it gains \[\[(\w+)\]\]$/, m => [{ k: 'roll', then: [{ k: 'choose', kind: 'flt', f: { z: ['exp'], ty: 'C' }, act: { k: 'noop', then: [{ k: 'ifR', lo: 4, hi: 99, t: [{ k: 'itF', f: m[1] }] }, { k: 'ifR', lo: 1, hi: 3, t: [{ k: 'itF', f: m[2] }] }] } }] }]],
     [/^if (.+?), target character gains (\d+) boosts?\. otherwise, it gains (\d+) boosts?$/, m => condKnown(m[1]) ? [{ k: 'choose', kind: 'flt', f: { z: ['exp'], ty: 'C' }, act: { k: 'boost', n: +m[3], then: [{ k: 'if', c: m[1], t: [{ k: 'itB', n: m[2] - m[3] }], o: [] }] } }] : null],
     [/^reveal the top (\w+) cards of your deck\. choose up to two characters from these cards and put them in your expeditions\. they gain \[\[fleeting\]\]\. discard the other cards$/, m => [{ k: 'revPick', n: nw(m[1]), pick: 2, f: { ty: 'C' }, fl: 1 }]],
@@ -1182,7 +1309,7 @@
   const parseBody = memo(body => {
     const b = NORM(body); if (!b) return null;
     for (const [re, f] of WHOLE) { const m = b.match(re); if (m) { const r = f(m, b); if (r) return r; } }
-    if ((NEWB.test(b) || /[a-z\]}\d]\. /.test(b)) && !/^(?:if i'm \[\[boosted\]\], )?(?:roll a die(?:\. on an? [^.]+)+$|reveal the top card of your deck\. if it's an? [^.]+, (?:draw it|put it in reserve))/.test(b)) { const r = chain(b); if (r) return r; }
+    if ((NEWB.test(b) || /[a-z\]}\d]\. /.test(b)) && !/^(?:if i'm \[\[boosted\]\], )?(?:roll a die(?:\. on an? [^.]+)+$|reveal the top card of your deck\. if it's an? [^.]+, (?:draw it|put it in reserve)(?!.*if it's not))/.test(b)) { const r = chain(b); if (r) return r; }
     const o = parseBodyOld(body); if (o) { const r = JSON.parse(JSON.stringify(o)); if (/base cost/.test(b)) markBase(r, /\[\[boosted\]\]/.test(b) && !/\[\[fleeting\]\]/.test(b)); else if (/\[\[boosted\]\]/.test(b) && !/\[\[fleeting\]\]/.test(b)) markBo(r); return r; }
     return chain(b);
   });
@@ -1191,6 +1318,13 @@
     const h = NORM(A.b).replace(/:$/, ''); let m, tk = ''; const B = A.bl.map(x => { const k = x.t.match(/^Create an? (\[[^\]]+\])(?: (\w+ token))?/i); if (k) tk = k[1] + ' ' + (k[2] || 'Soldier token'); const t = x.t.replace(/^Create one in /i, () => 'Create a ' + tk + ' in ').replace(/^(Create an? \[[^\]]+ \d\/\d\/\d\]) in /i, '$1 Soldier token in '); return { bi: x.i, t, b: NORM(t) }; });
     const each = f => { const L = []; for (const x of B) { const y = f(x); if (!y) return null; L.push(y); } return L; };
     const one = x => { const k = x.b.match(/^\{t\} ?: ?(.+)$/); if (k) { const y = parseBody(k[1]); return y && [{ k: 'selfFlag', f: 'ex', v: true }].concat(y); } return parseBody(x.t); };
+    if (/(?:^|[.,] |then,? )roll a die$/.test(h) && B.every(x => /^on an? \d/.test(x.b))) return chain(h + '. ' + B.map(x => x.b).join('. '));
+    if ((m = h.match(/^(.+?),? you may choose both\. otherwise, choose one$/))) {
+      const o = each(x => { const y = one(x); return y && { label: x.t.replace(/[\[\]#]/g, ''), bi: x.bi, acts: y }; }); if (!o) return null; const both = [{ k: 'options', n: 2, opts: o, upto: 1 }], un = [{ k: 'options', n: 1, opts: o }], pre = m[1].replace(/,$/, ''); let k;
+      if ((k = pre.match(/^if (.+)$/)) && condKnown(k[1])) return [{ k: 'if', c: k[1], t: both, o: un }];
+      if ((k = pre.match(/^(.+)\. if you do$/))) { const y = chain(k[1]), Y = y && CP(y), l = Y && lastChoice(Y), t0 = Y && topChoice(Y); if (!l || !t0) return null; attach(l, both); if (t0.k === 'options') t0.opts[1].acts = t0.opts[1].acts.concat(un); else t0.els = (t0.els || []).concat(un); return Y; }
+      return null;
+    }
     const opts = () => each(x => { const y = one(x); return y && { label: x.t.replace(/[\[\]#]/g, ''), bi: x.bi, acts: y }; });
     const rep = /(?:pick|choose) the same option multiple times/.test(h); const head = h.replace(/[.,] you may (?:pick|choose) the same option multiple times/, '');
     if ((m = head.match(/^choose (up to )?(one|two|three)$/))) { const o = opts(); return o && [{ k: 'options', n: nw(m[2]), opts: o, rep, upto: m[1] ? 1 : 0 }]; }
@@ -1249,6 +1383,7 @@
     // Mots-clés donnés ou sous condition
     [new RegExp('^(.+?) (?:is|are|am|\'m) \\[(' + KWS + ')(?: (\\d+))?\\]$'), m => { const S = subj(m[1].replace(/^i$/, 'i')); return S && Object.assign({ k: 'kw', w: m[2], n: +(m[3] || 1) }, S); }],
     [new RegExp('^(?:i am|i\'m) \\[(' + KWS + ')(?: (\\d+))?\\]$'), m => ({ k: 'kw', w: m[1], n: +(m[2] || 1), me: 1 })],
+    [new RegExp('^(?:i am|i\'m) \\[(' + KWS + ')(?: (\\d+))?\\] and \\[(' + KWS + ')(?: (\\d+))?\\]$'), m => [{ k: 'kw', w: m[1], n: +(m[2] || 1), me: 1 }, { k: 'kw', w: m[3], n: +(m[4] || 1), me: 1 }]],
     [/^\[tough x\], where x is the number of (.+)$/, () => ({ k: 'ok' })],
     [/^\[(?:scout|temple)\] \{\d+\}$/, () => ({ k: 'ok' })],
     // Statistiques égales à la plus haute
@@ -1267,7 +1402,7 @@
     [/^you may (discard a card from your reserve|exhaust a card from your reserve|sacrifice a permanent|sacrifice a character|spend 2 boosts from characters in your expeditions) to (?:reduce my cost by \{(\d+)\}|play me for \{(\d+)\} less)$/, m => ({ k: 'alt', pay: m[1], n: +(m[2] || m[3]) })],
     [/^you may play me for \{(\d+)\} less\. if you do, i can only target a (?:\[gigantic\] character|character in \{([vmo])\})$/, m => ({ k: 'alt', only: m[2] ? { terr: TERK[m[2]] } : { gig: 1 }, n: +m[1] })],
     [/^(?:i cost|play me for) \{\d+\} less .+$/, m => selfCost(m[0]) ? { k: 'ok' } : null],
-    [/^if .+, i cost \{\d+\} less$/, m => selfCost(m[0]) ? { k: 'ok' } : null],
+    [/^(?:if|unless) .+, i cost \{\d+\} less$/, m => selfCost(m[0]) ? { k: 'ok' } : null],
     // Coût des autres cartes
     [/^you play (permanents|characters|spells) for \{(\d+)\} less(?:, down to a minimum of \{(\d+)\})?$/, m => ({ k: 'cost', to: 'me', ty: TYW[m[1]], n: -m[2], min: +(m[3] || 0) })],
     [/^pay \{(\d+)\} more to play cards from your hand if your reserve isn't empty$/, m => ({ k: 'cost', to: 'me', ty: '*', from: 'hand', n: +m[1], c: 'there are one or more cards in your reserve' })],
@@ -1277,7 +1412,8 @@
     [/^you may play (spells|characters|permanents) with hand cost \{(\d+)\} or more for \{(\d+)\} less$/, m => ({ k: 'cost', to: 'me', ty: TYW[m[1]], hmin: +m[2], n: -m[3], min: 0 })],
     [/^you may play (spells|characters|permanents) for \{(\d+)\} less if their base cost is \{(\d+)\} or more$/, m => ({ k: 'cost', to: 'me', ty: TYW[m[1]], bmin: +m[3], n: -m[2], min: 0 })],
     // Réserve
-    [/^you may play exhausted cards from your reserve$/, () => ({ k: 'playEx', ty: '*' })],
+    [/^you may play exhausted cards from your reserve$/, () => ({ k: 'playEx', ty: '*' })], [/^you may play exhausted characters from your reserve$/, () => ({ k: 'playEx', ty: 'C' })],
+    [/^other characters you control can't gain boosts$/, () => ({ k: 'noCtr', w: 'mine' })],
     [/^you may play exhausted characters from your reserve in my expedition$/, () => ({ k: 'playEx', ty: 'C', my: 1 })],
     [/^you may keep one more card in reserve during night if it's exhausted$/, () => ({ k: 'rlim', n: 1, c: "there's an exhausted card in your reserve" })],
     [/^your reserve limit is increased by one$/, () => ({ k: 'rlim', n: 1 })],
@@ -1320,7 +1456,7 @@
     [/^if one of your (?:\[\[)?ascended(?:\]\])? expeditions would attempt to \[ascend\] again, i also gain 1 boost$/, () => ({ k: 'asc2', a: 'boost' })],
     [/^if i'm sacrificed while i wasn't \[\[fleeting\]\], send me to reserve instead of the discard pile$/, () => ({ k: 'sacRes' })],
     // Capacités données à d'autres cartes
-    [/^your (characters|companions) have ?: ?"\s*\{r\} (.+?)\.?"?$/, m => parseBody(m[2]) ? { k: 'give', tr: 'r', b: m[2], sub: m[1] === 'companions' ? 'companion' : null } : null],
+    [/^your (other )?(characters|companions) have ?: ?"\s*\{r\} (.+?)\.?"?$/, m => parseBody(m[3]) ? { k: 'give', tr: 'r', b: m[3], sub: m[2] === 'companions' ? 'companion' : null } : null],
     [/^the \{j\}, \{h\} and \{r\} abilities of characters facing me can't activate$/, () => ({ k: 'mute' })],
     [/^i(?:'m| am) also considered an? (spell|expedition permanent), even when not in play$/, m => ({ k: 'also', t: m[1] === 'spell' ? 'SPELL' : 'EXPEDITION_PERMANENT' })],
     // Héros
@@ -1336,7 +1472,7 @@
   const TERK = { v: 'F', m: 'M', o: 'W' };
   function statOne(l) {
     let m;
-    for (const [re, f] of STAT) if ((m = l.match(re))) { const d = f(m); if (d) return [d]; }
+    for (const [re, f] of STAT) if ((m = l.match(re))) { const d = f(m); if (d) return [].concat(d); }
     if ((m = l.match(/^(if|unless) (.+?), (?!it moves|you may discard)(.+)$/)) && condKnown(m[2])) { const d = statOne(m[3]); if (d) return d.map(x => Object.assign({ c: m[2], neg: m[1] === 'unless' }, x)); }
     if ((m = l.match(/^(.+?) unless (.+)$/)) && condKnown(m[2])) { const d = statOne(m[1]); if (d) return d.map(x => Object.assign({ c: m[2], neg: true }, x)); }
     return null;
@@ -1407,7 +1543,7 @@
 
   // ---------- Gestes de base : un seul endroit par geste, avec ses événements ----------
   // Un effet appartient au joueur dont c'est le tour quand il est lancé (s.ap), même s'il se termine après un choix
-  const noCtr = (s, id, W) => { for (const a of active(s)) if (a.d.k === 'noCtr') { const c = s.cards[id]; if (a.d.w === 'opp' && W.z === 'reserve' && W.p !== a.p) return true; if (a.d.w === 'has' && ['exp', 'lm', 'reserve'].includes(W.z) && (c.boost > 0 || (c.ctr && Object.values(c.ctr).some(v => v > 0)))) return true; } return false; };
+  const noCtr = (s, id, W) => { for (const a of active(s)) if (a.d.k === 'noCtr') { const c = s.cards[id]; if (a.d.w === 'opp' && W.z === 'reserve' && W.p !== a.p) return true; if (a.d.w === 'mine' && W.z === 'exp' && W.p === a.p && id !== a.id && isChar(s, id) && okCond(s, a)) return true; if (a.d.w === 'has' && ['exp', 'lm', 'reserve'].includes(W.z) && (c.boost > 0 || (c.ctr && Object.values(c.ctr).some(v => v > 0)))) return true; } return false; };
   function addBoost(s, id, n, max) {
     const c = s.cards[id], W = c && where(s, id); if (!c || !W || !n || !['exp', 'reserve'].includes(W.z)) return 0;
     if (n > 0 && noCtr(s, id, W)) { log(s, '→ ' + cname(s, id, DBX) + ' ne peut pas gagner de compteur.'); return 0; }
@@ -1448,13 +1584,13 @@
   }
   const newTok = (s, owner, t) => { const id = 't' + (s.nid++); s.cards[id] = { id, ref: '__token', owner, boost: 0, ex: false, fleeting: false, anchored: false, asleep: false, tok: t }; return id; };
   // Crée n jetons dans une expédition du joueur q (deux fois plus avec « créez-en deux à la place »)
-  function putTok(s, q, e, tok, n, by) {
-    const mul = active(s).filter(a => a.d.k === 'twoTok' && a.p === (by == null ? q : by)).length; n = n * Math.pow(2, mul); const ids = [];
-    for (let i = 0; i < n; i++) { const id = newTok(s, q, { n: tok.n, p: tok.p.slice(), type: tok.type || '' }); ids.push(id); s.players[q].exp[e].push(id); ev(s, { k: 'tokc', p: by == null ? q : by, id, q, e, tok }); ev(s, { k: 'join', p: q, id, e }); gift(s, q, 'tok', { e, tok }); }
+  function putTok(s, q, e, tok, n, by) { if (!tok.type || tok.type === 'token') { const ty = { 'Ordis Recruit': 'soldier', Brassbug: 'robot', 'Mana Moth': 'illusion', Woollyback: 'animal', Booda: 'companion', Maw: 'companion' }[tok.n]; if (ty) tok = Object.assign({}, tok, { type: ty }); }
+    s.ltq = q; const mul = active(s).filter(a => a.d.k === 'twoTok' && a.p === (by == null ? q : by)).length; n = n * Math.pow(2, mul); const ids = [];
+    for (let i = 0; i < n; i++) { const id = newTok(s, q, { n: tok.n, p: tok.p.slice(), type: tok.type || '' }); ids.push(id); s.players[q].exp[e].push(id); ev(s, { k: 'tokc', p: by == null ? q : by, id, q, e, tok, i }); ev(s, { k: 'join', p: q, id, e }); gift(s, q, 'tok', { e, tok }); }
     log(s, '→ ' + (n > 1 ? n + ' jetons ' : 'jeton ') + tok.n + ' ' + tok.p.join('/') + (n > 1 ? ' créés' : ' créé') + ' chez ' + s.players[q].name + ' (' + (e === 'H' ? 'Héros' : 'Compagnon') + ').'); return ids;
   }
-  function putLmTok(s, q, name, n, by) { const mul = active(s).filter(a => a.d.k === 'twoTok' && a.p === (by == null ? q : by)).length; n *= Math.pow(2, mul); for (let i = 0; i < n; i++) { const id = newTok(s, q, { n: name, p: null, lm: true }); s.players[q].lm.push(id); ev(s, { k: 'tokc', p: by == null ? q : by, id, q, lm: name }); ev(s, { k: 'permIn', p: q, id }); gift(s, q, 'tok', { lm: name }); } log(s, '→ ' + (n > 1 ? n + ' jetons ' : 'jeton ') + name + ' dans les repères de ' + s.players[q].name + '.'); }
-  function sigTok(s, p) { const h = fiche(s, s.players[p].hero), r = 'SIG_' + (h.f || ''); if (!DBX[r]) return null; const n = active(s).some(a => a.d.k === 'twoTok' && a.p === p) ? 2 : 1; let id = null; for (let i = 0; i < n; i++) { id = mk(s, r, p); s.players[p].reserve.push(id); ev(s, { k: 'tokc', p, id, q: p, res: 1 }); } log(s, '→ ' + DBX[r].n + ' rejoint la Réserve de ' + s.players[p].name + '.'); return id; }
+  function putLmTok(s, q, name, n, by) { const mul = active(s).filter(a => a.d.k === 'twoTok' && a.p === (by == null ? q : by)).length; n *= Math.pow(2, mul); for (let i = 0; i < n; i++) { const id = newTok(s, q, { n: name, p: null, lm: true }); s.players[q].lm.push(id); ev(s, { k: 'tokc', p: by == null ? q : by, id, q, lm: name, i }); ev(s, { k: 'permIn', p: q, id }); gift(s, q, 'tok', { lm: name }); } log(s, '→ ' + (n > 1 ? n + ' jetons ' : 'jeton ') + name + ' dans les repères de ' + s.players[q].name + '.'); }
+  function sigTok(s, p) { const h = fiche(s, s.players[p].hero), r = 'SIG_' + (h.f || ''); if (!DBX[r]) return null; const n = active(s).some(a => a.d.k === 'twoTok' && a.p === p) ? 2 : 1; let id = null; for (let i = 0; i < n; i++) { id = mk(s, r, p); s.players[p].reserve.push(id); ev(s, { k: 'tokc', p, id, q: p, res: 1, i }); } log(s, '→ ' + DBX[r].n + ' rejoint la Réserve de ' + s.players[p].name + '.'); return id; }
   function defect(s, id) { const W = where(s, id); if (!W || W.z !== 'exp') return false; ev(s, { k: 'xout', p: W.p, id, tok: !!s.cards[id].tok }); s.players[W.p].exp[W.e].splice(W.i, 1); s.players[1 - W.p].exp[W.e].push(id); ev(s, { k: 'join', p: 1 - W.p, id, e: W.e }); log(s, '→ ' + cname(s, id, DBX) + ' change de camp et rejoint l’expédition de ' + s.players[1 - W.p].name + '.'); return true; }
   function switchExp(s, id) { const W = where(s, id); if (!W || W.z !== 'exp') return false; const X = s.players[W.p], ne = W.e === 'H' ? 'C' : 'H'; X.exp[W.e].splice(W.i, 1); X.exp[ne].push(id); if (!kwOf(s, id, 'gigantic')) ev(s, { k: 'join1', p: W.p, id, e: ne }); log(s, '→ ' + cname(s, id, DBX) + ' change d’expédition.'); return true; }
   function moveExp(s, p, e, d) {
@@ -1532,6 +1668,10 @@
     if (f.vPer) { const v = statsOf(s, self, active(s)); f.vle = v ? v[0] : 0; f.other = true; delete f.vPer; }
     if (f.eLi) { f.elim = ctx.e; delete f.eLi; } return f;
   }
+  // « une de ses capacités » : c'est le joueur qui dit laquelle
+  function pick1(s, p, self, L, ctx) {
+    s.choices.push({ p, kind: 'option', opt: false, left: 1, src: self, ctx: ctx || {}, ci: CI, label: 'Quelle capacité activer ?', opts: L.map(o => ({ label: String((o.d[o.sec] ? clausesOf(o.d[o.sec])[o.i] : '') || clausesOf(o.d[o.sec + 'e'])[o.i] || '').replace(/[\[\]#]/g, ''), acts: o.acts })) });
+  }
   function doMore(s, p, self, a, ctx) {
     const P = s.players[p], O = s.players[1 - p], c = s.cards[self], nm = () => cname(s, self, DBX); const T = a.org ? ctx.t0 : ctx.target, tn = () => cname(s, T, DBX);
     const run = (acts, x) => runActs(s, p, self, acts, x || ctx);
@@ -1542,6 +1682,15 @@
       case 'selfRoll': { const n = addBoost(s, self, rollOf(s, ctx) + (a.add || 0)); if (n) log(s, '→ ' + nm() + ' gagne ' + n + ' boost(s).'); break; }
       case 'rollAdd': ctx.roll = rollOf(s, ctx) + a.n; s.rolled = ctx.roll; log(s, '→ le résultat passe à ' + ctx.roll + '.'); break;
       case 'rollSpend': { const h = ctrOf(s, self, a.name); if (!h) break; s.choices.push({ p, kind: 'option', opt: false, left: 1, src: self, ctx, label: 'Résultat ' + ctx.roll + ' : dépenser des compteurs pour l’augmenter ?', opts: Array.from({ length: Math.min(h, 6) + 1 }, (x, i) => ({ label: i ? 'Dépenser ' + i + ' → ' + (ctx.roll + i) : 'Garder ' + ctx.roll, acts: i ? [{ k: 'spendCtr', n: i, name: a.name }, { k: 'rollAdd', n: i }] : [] })) }); break; }
+      case 'itMana': if (s.cards[T] && where(s, T)) { log(s, '→ ' + tn() + ' va dans le mana de son propriétaire (épuisée).'); moveTo(s, T, 'mana'); } break;
+      case 'ascendFace': { const e = expOf(s, self) || ctx.e; if (e) ascend(s, 1 - p, e, self); break; }
+      case 'asOpp': runActs(s, 1 - p, self, a.acts, ctx); break;
+      case 'moveMk': {
+        const e = expOf(s, self) || ctx.e, to = e && P.pos[e], from = s.adv.map((r, i) => r.mk && i !== to ? i : -1).filter(i => i >= 0); if (!e || !from.length) { log(s, '→ aucun marqueur de terrain à déplacer.'); break; }
+        s.choices.push({ p, kind: 'option', opt: false, left: 1, label: 'Déplacer un marqueur vers ma région ?', src: self, ctx: {}, ci: CI, opts: from.map(i => ({ label: 'Depuis la région ' + (i + 1), acts: [{ k: 'liftMarker', i }, { k: 'setMarker', i: to, t: s.adv[i].mk }] })).concat([{ label: 'Non', acts: [] }]) }); break;
+      }
+      case 'exOrbs': { let n = a.n; for (const o of P.mana) if (!o.ex && n > 0) { o.ex = true; n--; } if (a.n - n) log(s, '→ ' + P.name + ' épuise ' + (a.n - n) + ' Orbe' + (a.n - n > 1 ? 's' : '') + ' de Mana.'); break; }
+      case 'mineBack': { const e = expOf(s, self) || ctx.e, b = e && P.pos[e]; if (e) { moveExp(s, p, e, -1); if (P.pos[e] !== b) run(a.then, Object.assign({}, ctx, { e })); } break; }
       case 'ifR': { const r = rollOf(s, ctx); if (r >= a.lo && r <= a.hi) run(a.t); break; }
       case 'perN': { const n = (countPer(s, p, self, a.per, DBX, ctx) || 0) + (a.add || 0); run(JSON.parse(JSON.stringify(a.acts).replace(/"N"/g, n))); break; }
       case 'boostLi': { const L = ctx.li; if (!L || !c) break; const h = Math.max(...(L.st || [0])); const n = addBoost(s, self, a.max != null ? Math.min(h, Math.max(0, a.max - c.boost)) : h); if (a.sub) c.sub = [...new Set((c.sub || []).concat(L.sub.filter(x => x !== 'token')))]; if (n) log(s, '→ ' + nm() + ' gagne ' + n + ' boost(s).'); break; }
@@ -1555,10 +1704,11 @@
       case 'itJ': case 'eachJ': {
         const L = a.k === 'itJ' ? [T] : pool(s, p, PLAY).filter(id => id !== self && !s.cards[id].tok && (a.ty === 'C' ? isChar(s, id) : isPerm(s, id)));
         const out = []; for (const id of L) { const d = fiche(s, id); if (!s.cards[id]) continue; const A = a.tr === 'd' ? abil(d.ee || '').filter(x => x.k === 'sup') : abil(d.xe || '').filter(x => x.k === 'play' && x.tr.includes('{' + (a.tr || 'j') + '}')); for (const x of A) { const y = actsOf(x); if (y) out.push({ k: 'asId', id, acts: y, ci: { r: s.cards[id].ref, s: a.tr === 'd' ? 'e' : 'x', i: x.i } }); } }
-        if (a.tr === 'd' && out.length) abUsed(s, 'd', p); run(out); break;
+        if (a.tr === 'd' && out.length) abUsed(s, 'd', p); if (a.one && out.length > 1) pick1(s, p, self, out.map(o => ({ d: fiche(s, o.id), i: o.ci.i, sec: o.ci.s, acts: [o] })), ctx); else run(out); break;
       }
+      case 'pick1': pick1(s, p, self, a.L.map(o => ({ d: DBX[c.ref], i: o.ci.i, sec: 'x', acts: [o] })), ctx); break;
       case 'asId': { const o = CI; CI = a.ci || CI; if (s.cards[a.id]) log(s, a.ph ? a.ph + ' : effet de ' + cname(s, a.id, DBX) + '.' : '→ capacité de ' + cname(s, a.id, DBX) + '.'); casting(s, a.id, () => runActs(s, p, a.id, a.acts, { e: expOf(s, a.id) })); CI = o; break; }
-      case 'asMine': { const L = ctx.li, d = L && DBX[(s.cards[L.id] || {}).ref]; if (!d) break; const A = abil(d.xe || '').filter(x => x.k === 'play' && x.tr.includes('{r}')).map(x => ({ x, y: actsOf(x) })).filter(o => o.y); if (!A.length) { log(s, '→ aucune capacité à activer.'); break; } if (A.length === 1) { run(A[0].y, { e: ctx.e }); break; } s.choices.push({ p, kind: 'option', opt: false, left: 1, src: self, ctx, label: 'Quelle capacité activer ?', opts: A.map(o => ({ label: (d.x ? (clausesOf(d.x)[o.x.i] || o.x.t) : o.x.t).replace(/[\[\]#]/g, ''), acts: o.y })) }); break; }
+      case 'asMine': { const L = ctx.li, d = L && DBX[(s.cards[L.id] || {}).ref]; if (!d) break; const A = abil(d.xe || '').filter(x => x.k === 'play' && x.tr.includes('{r}')).map(x => ({ x, y: actsOf(x) })).filter(o => o.y); if (!A.length) { log(s, '→ aucune capacité à activer.'); break; } if (A.length === 1 || a.all) { run([].concat(...A.map(x => x.y)), { e: ctx.e }); break; } pick1(s, p, self, A.map(o => ({ d, i: o.x.i, sec: 'x', acts: o.y })), ctx); break; }
       case 'selfD': { const d = fiche(s, self), A = abil(d.ee || '').find(x => x.k === 'sup'); if (!A) break; const y = actsOf(A); abUsed(s, 'd', p); if (y) run(y, { e: ctx.e }); else log(s, '⚠ ' + nm() + ' : capacité {D} à appliquer à la main.'); break; }
       case 'whoDraws': case 'whoResup': { const L = ctx.li; if (!L) break; const q = a.own ? L.own != null ? L.own : (s.cards[L.id] || {}).owner != null ? s.cards[L.id].owner : L.p : L.p; if (a.k === 'whoDraws') { const n = drawN(s, q, 1); if (n) log(s, '→ ' + s.players[q].name + ' pioche une carte.'); } else resupply(s, q, a.ex); break; }
       case 'itTake': { const W = where(s, T); if (!W || W.p === p || !['exp', 'lm'].includes(W.z)) break; const ct = s.cards[T], e = W.z === 'exp' ? (expOf(s, self) || W.e) : null; log(s, '→ ' + P.name + ' prend le contrôle de ' + tn() + '.'); if (W.z === 'exp') { s.players[W.p].exp[W.e].splice(W.i, 1); P.exp[e].push(T); ev(s, { k: 'join', p, id: T, e }); } else { s.players[W.p].lm.splice(W.i, 1); P.lm.push(T); } ct.ctl = p; break; }
@@ -1567,7 +1717,7 @@
       case 'otherFwd': { const e = ctx.e || (ctx.li && ctx.li.e), q = ctx.q != null ? ctx.q : p; if (e) moveExp(s, q, e === 'H' ? 'C' : 'H', 1); break; }
       case 'liExp': { const q = ctx.q, e = ctx.e; if (q != null && e) moveExp(s, q, e, a.d); break; }
       case 'multi': {
-        const g = Object.assign({}, a.a, { k: 'choose' }); const f = fixF(s, p, self, g.f, ctx); f.not = (a.rep ? [] : (ctx.just || [])); if (a.bud) f.bud = { k: a.bud.k, n: a.bud.n };
+        const g = Object.assign({}, a.a, { k: 'choose' }); const f = fixF(s, p, self, g.f, ctx); f.not = (a.rep ? [] : (ctx.just || [])); if (a.bud) { if (a.bud.me) { const v = statsOf(s, self, active(s)) || [0, 0, 0]; a = Object.assign({}, a, { bud: { k: a.bud.k, n: v[TERR.indexOf(a.bud.k)] } }); } f.bud = { k: a.bud.k, n: a.bud.n }; }
         const left = a.left != null ? a.left : a.n, done = a.done || 0; const strict = !a.any && !a.rep; const nx = Object.assign({}, a, { left: left - 1, done: done + 1 });
         const ch = mkCh(s, p, self, Object.assign({}, g, { f }), ctx); ch.multi = nx; ch.opt = !!g.opt && !(strict && done > 0); ch.cnt = [done + 1, a.n > 9 ? null : a.n];
         if (left > 0 && hasTargets(s, ch, DBX) && !(strict && a.fin && !done && nbTargets(s, ch) < left)) s.choices.push(ch); else { if (!done) { log(s, '→ aucune cible possible, effet ignoré.'); if (a.els) run(a.els); } else if (a.fin && (!strict || done >= a.n)) run(a.fin); } break;
@@ -1590,7 +1740,7 @@
       }
       case 'oppSacExp': { const q = 1 - p, X = s.players[q]; if (!X.exp.H.length && !X.exp.C.length) { log(s, '→ rien à sacrifier.'); break; } s.choices.push({ p: q, kind: 'option', opt: false, left: 1, src: self, ctx: {}, fx: 1, label: 'Quelle expédition sacrifier (tous ses personnages) ?', opts: [['H', 'Héros'], ['C', 'Compagnon']].map(([e, n]) => ({ label: n + ' (' + X.exp[e].filter(id => isChar(s, id)).length + ' personnage(s))', acts: [{ k: 'sacAll', e }] })) }); break; }
       case 'sacAll': P.exp[a.e].slice().forEach(id => { if (isChar(s, id)) sacrifice(s, id); }); break;
-      case 'oppMayResup': s.choices.push({ p: 1 - p, kind: 'option', opt: false, left: 1, src: self, ctx: {}, fx: 1, label: 'Te ravitailler (carte épuisée) ?', opts: [{ label: 'Oui', acts: [{ k: 'resupply', ex: true }].concat(a.n > 1 ? [{ k: 'meMayResup', n: a.n - 1 }] : []) }, { label: 'Non', acts: [] }] }); break;
+      case 'oppMayResup': s.choices.push({ p: 1 - p, kind: 'option', opt: false, left: 1, src: self, ctx: {}, fx: 1, label: a.full ? 'Te ravitailler ?' : 'Te ravitailler (carte épuisée) ?', opts: [{ label: 'Oui', acts: [{ k: 'resupply', ex: !a.full }].concat(a.n > 1 ? [{ k: 'meMayResup', n: a.n - 1 }] : []) }, { label: 'Non', acts: [] }] }); break;
       case 'meMayResup': s.choices.push({ p, kind: 'option', opt: false, left: 1, src: self, ctx: {}, fx: 1, label: 'Te ravitailler encore une fois (carte épuisée) ?', opts: [{ label: 'Oui', acts: [{ k: 'resupply', ex: true }] }, { label: 'Non', acts: [] }] }); break;
       case 'oppHandRev': { const L = O.hand; if (!L.length) { log(s, '→ la main adverse est vide.'); break; } const id = L[Math.floor(Math.random() * L.length)]; log(s, '→ ' + O.name + ' révèle ' + cname(s, id, DBX) + '.'); L.splice(L.indexOf(id), 1); (O.limbo = O.limbo || []).push(id); if (evalCond(s, p, self, "i'm [in contact]", DBX, ctx)) s.choices.push({ p, kind: 'pick', ids: [id], opt: true, src: self, ctx: ctxOf(ctx), label: 'La jouer gratuitement (elle devient fugace) ? Sinon elle est défaussée.', act: { k: 'limPlay', noH: 1, fl: 1, rest: [id] }, els: [{ k: 'limRest', ids: [id] }] }); else limRest(s, [id]); break; }
       case 'expMove': if (a.any) s.choices.push({ p, kind: 'anyexp', opt: false, src: self, ctx: ctxOf(ctx), act: { k: 'moveBack', then: a.then }, label: 'Quelle expédition recule ?', ci: CI }); else s.choices.push({ p, kind: 'exp', opt: false, src: self, ctx: ctxOf(ctx), act: { k: 'expBackMine', then: a.then }, label: 'Laquelle de tes expéditions recule ?', ci: CI }); break;
@@ -1612,7 +1762,8 @@
       case 'tokAgain': { const t = ctx.tok; if (!t) break; if (t.lm) putLmTok(s, t.q, t.lm, 1, p); else if (t.tok) putTok(s, t.q, t.e, t.tok, 1, p); else if (t.res) sigTok(s, p); break; }
       case 'sig': { const id = sigTok(s, p); if (id) { ctx.target = id; ctx.li = null; if (a.then) run(a.then); } break; }
       case 'lmTok': putLmTok(s, a.opp ? 1 - p : p, a.n, a.q || 1, p); if (a.opp) ctx.q = 1 - p; break;
-      case 'next': (P.nx = P.nx || []).push(Object.assign({}, a, { k: undefined, tn: s.tn || 0, e: a.my ? expOf(s, self) : null, by: self })); log(s, '→ ' + P.name + ' prépare sa prochaine carte.'); break;
+      case 'next': (P.nx = P.nx || []).push(Object.assign({}, a, { k: undefined, tn: s.tn || 0, e: a.my ? expOf(s, self) : null, by: self })); { const g = a.f || {}, o = Object.keys(g).filter(x => x !== 'ty' && x !== 'any' && g[x] != null).length, W = o ? 'prochaine carte visée' : g.ty === 'C' ? 'prochain personnage' : g.ty === 'S' ? 'prochain sort' : g.ty === 'P' ? 'prochain Permanent' : 'prochaine carte';
+          log(s, a.less ? '→ ' + W + ' de ' + P.name + ' : coûte ' + a.less + ' de moins.' : a.free ? '→ ' + W + ' de ' + P.name + ' : gratuit' + (/carte/.test(W) ? 'e' : '') + '.' : '→ ' + P.name + ' prépare sa prochaine carte.'); } break;
       case 'nextAlso': { const L = P.nx || []; if (L.length) L[L.length - 1].noFleetHand = 1; break; }
       case 'nextAb': (P.nab = P.nab || []).push({ w: a.w, acts: a.acts, by: self, tn: s.tn || 0 }); log(s, '→ effet prêt pour la prochaine capacité activée ce tour.'); break;
       case 'dropOrb': { if (!P.mana.length) break; const i = P.mana.findIndex(m => m.ex), m = P.mana[i >= 0 ? i : P.mana.length - 1]; if (s.cards[m.id]) { moveTo(s, m.id, 'discard'); log(s, '→ ' + P.name + ' défausse un de ses mana (' + cname(s, m.id, DBX) + ').'); if (a.then) run(a.then); } break; }
@@ -1662,6 +1813,7 @@
   const doMoreOr = (s, p, self, a, ctx) => doAction(s, p, self, a, DBX, ctx);
   function limRest(s, ids) { const L = ids.filter(id => { const W = where(s, id); return W && W.z === 'limbo'; }); for (const id of L) moveTo(s, id, 'discard'); if (L.length) log(s, '→ défaussée' + (L.length > 1 ? 's' : '') + ' : ' + L.map(id => cname(s, id, DBX)).join(', ') + '.'); }
   // Prépare un choix de cible
+  const NOZ = ['exp', 'anyexp', 'yesno']; // choix qui ne visent pas une carte
   function mkCh(s, p, self, a, ctx) { const g = toFlt(a); const ch = { p, kind: 'flt', f: fixF(s, p, self, g.f, ctx || {}), opt: !!g.opt, act: g.act, src: self, ctx: ctxOf(ctx), ci: CI }; if (g.els) ch.els = g.els; if (g.sab) ch.sab = 1; if (g.label) ch.label = g.label; if (g.grp) ch.grp = g.grp; return ch; }
   function abUsed(s, w, p) {
     s.tc = s.tc || {}; s.tc[w] = (s.tc[w] || 0) + 1; ev(s, { k: 'ab', w, p, n: s.tc[w] }); const P = s.players[p];
@@ -1688,6 +1840,7 @@
       case 'oppResupply': resupply(s, 1 - p, a.ex); if (a.then) run(a.then); break;
       case 'draw': { const n = drawN(s, p, a.n); log(s, '→ ' + P.name + ' pioche ' + n + ' carte' + (n > 1 ? 's' : '') + '.'); break; }
       case 'drawAll': for (const q of [p, 1 - p]) drawN(s, q, 1); log(s, '→ chaque joueur pioche une carte.'); break;
+      case 'drawFace': { const q = s.ltq != null ? 1 - s.ltq : 1 - p, n = drawN(s, q, 1); log(s, '→ ' + s.players[q].name + ' pioche ' + n + ' carte.'); break; }
       case 'drawOpp': case 'oppDraw': { const n = drawN(s, 1 - p, a.n || 1); log(s, '→ ' + O.name + ' pioche ' + n + ' carte' + (n > 1 ? 's' : '') + '.'); break; }
       case 'wheel': ctx.cnt = P.hand.length + O.hand.length; for (const q of [p, 1 - p]) s.players[q].hand.slice().forEach(id => moveTo(s, id, 'discard')); for (const q of [p, 1 - p]) drawN(s, q, a.n); log(s, '→ chaque joueur défausse sa main et pioche ' + a.n + ' cartes.'); break;
       case 'discardHand': P.hand.slice().forEach(id => moveTo(s, id, 'discard')); log(s, '→ ' + P.name + ' défausse sa main.'); break;
@@ -1731,7 +1884,7 @@
       case 'readyRes': P.reserve.forEach(id => s.cards[id].ex = false); log(s, '→ toutes les cartes de la réserve de ' + P.name + ' se redressent.'); break;
       case 'allBoost': chars(P).forEach(id => { if (!(a.other && id === self) && (!a.sub || subtypesOf(s, id, DBX).includes(a.sub))) boost(id, a.n); }); break;
       case 'exAllRes': for (const X of s.players) X.reserve.forEach(id => { if (id !== s.res) exhaust(s, id, p); }); log(s, '→ toutes les cartes en réserve sont épuisées.'); break;
-      case 'resBoostAll': case 'resBoost': P.reserve.forEach(id => { if (id !== s.res && (a.k === 'resBoost' ? subtypesOf(s, id, DBX).some(x => a.subs.includes(x)) : isChar(s, id))) boost(id, a.n); }); break;
+      case 'resBoostAll': case 'resBoost': P.reserve.forEach(id => { if (id !== s.res && (a.k === 'resBoost' && !a.subs.includes('character') ? subtypesOf(s, id, DBX).some(x => a.subs.includes(x)) : isChar(s, id))) boost(id, a.n); }); break;
       case 'doubleBoost': chars(P).concat(P.reserve.filter(id => isChar(s, id))).forEach(id => boost(id, s.cards[id].boost)); break;
       case 'eachFlag': for (const X of s.players) for (const id of chars(X)) if (!a.other || id !== self) setFlag(s, id, a.f, true); log(s, '→ chaque ' + (a.other ? 'autre ' : '') + 'personnage devient ' + FN[a.f] + '.'); break;
       case 'wipe': for (const X of s.players) for (const id of [...X.exp.H, ...X.exp.C, ...X.lm, ...X.reserve]) if (id !== self && id !== s.res && s.cards[id]) moveTo(s, id, 'discard'); log(s, '→ toutes les autres cartes en jeu et en réserve sont défaussées.'); break;
@@ -1742,7 +1895,7 @@
       case 'myExpFwd': { const e = expOf(s, self) || ctx.e; if (e) moveExp(s, p, e, 1); break; }
       case 'myExpBack': { const e = expOf(s, self) || ctx.e; if (e) moveExp(s, p, e, -1); break; }
       case 'expFwd': moveExp(s, p, a.e === 'C' ? 'C' : 'H', 1); break;
-      case 'oppBack': { const e = expOf(s, self) || ctx.e; if (e) moveExp(s, 1 - p, e, -1); break; }
+      case 'oppBack': { const e = expOf(s, self) || ctx.e, b = e && O.pos[e]; if (e) { moveExp(s, 1 - p, e, -1); if (a.swap && O.pos[e] !== b) moveExp(s, 1 - p, e === 'H' ? 'C' : 'H', 1); } break; }
       case 'ascend': ascend(s, p, a.e === 'C' ? 'C' : 'H', self); break;
       case 'ascendMine': { const e = expOf(s, self) || ctx.e; if (e) ascend(s, p, e, self); break; }
       case 'noMoveAll': for (const X of s.players) X.noMove = { H: true, C: true }; log(s, '→ aucune expédition ne peut avancer aujourd’hui.'); break;
@@ -1782,14 +1935,14 @@
       case 'chooseDyn': { const mx = countPer(s, p, self, a.per, DBX, ctx) || 0; doAction(s, p, self, Object.assign(toFlt({ k: 'choose', kind: a.kind, act: a.act, max: mx })), DBX, ctx); break; }
       case 'options': {
         // Une question Oui / Non dont le « Oui » est impossible ne se pose pas
-        if (a.ask) { const f = a.opts[0].acts[0]; let no = !f; if (f) { if (f.k === 'selfFlag' && f.f === 'ex' && f.v !== false && c && c.ex) no = true; if (f.k === 'payMana' && readyMana(P) < f.n) no = true; if (f.k === 'spendBoost' && !(c && c.boost >= f.n)) no = true; if (f.k === 'spendCtr' && (ctrOf(s, self, f.name) < f.n || (f.ex && c && c.ex))) no = true; if (f.k === 'chooseCtr' && !hasTargets(s, mkCh(s, p, self, { k: 'choose', kind: 'flt', f: { z: ['exp', 'lm', 'reserve'], who: 'me', ctr: f.n }, act: { k: 'noop' } }, ctx), DBX)) no = true; if (f.k === 'payMana' && f.then && f.then[0] && f.then[0].k === 'choose' && !hasTargets(s, mkCh(s, p, self, f.then[0], ctx), DBX)) no = true; }
+        if (a.ask) { const f = a.opts[0].acts[0]; let no = !f; if (f) { if (f.k === 'selfFlag' && f.f === 'ex' && f.v !== false && c && c.ex) no = true; if (f.k === 'payMana' && readyMana(P) < f.n) no = true; if (f.k === 'spendBoost' && !(c && c.boost >= f.n)) no = true; if (f.k === 'spendCtr' && (ctrOf(s, self, f.name) < f.n || (f.ex && c && c.ex))) no = true; if (f.k === 'chooseCtr' && !hasTargets(s, mkCh(s, p, self, { k: 'choose', kind: 'flt', f: { z: ['exp', 'lm', 'reserve'], who: 'me', ctr: f.n }, act: { k: 'noop' } }, ctx), DBX)) no = true; if (f.k === 'payMana' && f.then && f.then[0] && f.then[0].k === 'choose' && !NOZ.includes(f.then[0].kind) && !hasTargets(s, mkCh(s, p, self, f.then[0], ctx), DBX)) no = true; }
           if (no) { if (a.opts[1].acts.length) run(a.opts[1].acts); break; } }
         else if (a.opts[0] && a.opts[0].acts[0] && a.opts[0].acts[0].k === 'selfFlag' && a.opts[0].acts[0].f === 'ex' && c && c.ex) break;
         let n = a.n || 1; if (a.per) n = Math.max(0, (countPer(s, p, self, a.per, DBX, ctx) || 0) + (a.add || 0)); if (n <= 0) break;
         const opts = a.opts.map(o => { const x = Object.assign({}, o); if (o.bi != null && CI && c) { const d = fiche(s, self), fr = clausesOf((CI.s === 'e' ? d.e : d.x) || ''); if (fr.length === clausesOf((CI.s === 'e' ? d.ee : d.xe) || '').length && fr[o.bi]) x.label = fr[o.bi].replace(/^•\s*/, '').replace(/[\[\]#]/g, ''); } return x; }); if (a.upto) opts.push({ label: n > 1 ? 'Rien de plus' : 'Aucune', acts: [], stop: 1 });
         s.choices.push({ p, kind: 'option', opt: false, opts, left: n, rep: a.rep ? 1 : 0, ask: a.ask ? 1 : 0, label: a.label || (a.ask ? 'Utiliser cet effet ?' : n > 1 ? 'Choisis ' + n + ' effets (un à la fois)' : 'Choisis un effet'), src: self, ctx: ctxOf(ctx), ci: CI }); break;
       }
-      case 'afterRest': (s.afterRest = s.afterRest || []).push({ p, self, act: a.act, ctx: Object.assign(ctxOf(ctx), { e: expOf(s, self) || ctx.e }) }); log(s, '→ effet prévu après le repos de cette nuit.'); break;
+      case 'afterRest': (s.afterRest = s.afterRest || []).push({ p, self, act: a.act, acts: a.acts, ctx: Object.assign(ctxOf(ctx), { e: expOf(s, self) || ctx.e }) }); log(s, '→ effet prévu après le repos de cette nuit.'); break;
       // « Le prochain… » (ancien vocabulaire)
       case 'disc': doMore(s, p, self, { k: 'next', f: { ty: { character: 'C', spell: 'S', permanent: 'P' }[a.t] }, turn: true, less: a.n, min: a.min || 0 }, ctx); break;
       case 'nextBoost': doMore(s, p, self, { k: 'next', f: { ty: { character: 'C', spell: 'S', permanent: 'P' }[a.t] }, turn: true, acts: [{ k: 'itB', n: a.n }] }, ctx); break;
@@ -1806,7 +1959,7 @@
 
   // ---------- Coût et conditions pour jouer une carte ----------
   const selfCost = memo(l => {
-    let m, k; if ((m = l.match(/^if (.+), i cost \{(\d+)\} less$/))) return condKnown(m[1]) ? { n: +m[2], c: m[1] } : null;
+    let m, k; if ((m = l.match(/^(if|unless) (.+), i cost \{(\d+)\} less$/))) return condKnown(m[2]) ? { n: +m[3], c: m[2], neg: m[1] === 'unless' ? 1 : 0 } : null;
     if (!(m = l.match(/^(?:i cost|play me for) \{(\d+)\} less (.+)$/))) return null; const n = +m[1], r = m[2];
     if (/^to play in an expedition with no characters$/.test(r)) return { n, w: 'empty' };
     if (/^for each of your ascended expeditions$/.test(r)) return { n, w: 'asc' };
@@ -1831,7 +1984,7 @@
     const real = num(fromRes ? d.rc : d.c); let n = mode === 'scout' ? k.scout : mode === 'temple' ? k.temple : o.hc && fromRes ? Math.min(real, num(d.c)) : real;
     for (const x of selfCosts(d.xe || '')) {
       if (x.w === 'empty') { if (!P.exp[e].some(q => isChar(s, q))) n = less(n, x.n); } else if (x.w === 'asc') n = less(n, x.n * ((P.asc && P.asc.H ? 1 : 0) + (P.asc && P.asc.C ? 1 : 0))); else if (x.w === 'turn') n = less(n, x.n * (((s.tc || {}).play || [])[p] || 0));
-      else if (x.per) n = less(n, x.n * (countPer(s, p, id, x.per, DBX, { e }) || 0)); else if (evalCond(s, p, id, x.c, DBX, { e }) === true) n = less(n, x.n);
+      else if (x.per) n = less(n, x.n * (countPer(s, p, id, x.per, DBX, { e }) || 0)); else if ((evalCond(s, p, id, x.c, DBX, { e }) === true) !== !!x.neg) n = less(n, x.n);
     }
     const own = statics(d.xe || ''); for (const x of own) { if (x.k === 'self' && touching(s, p, e)) n = less(n, x.n); if (x.k === 'startPay' && [0, LAST].includes(P.pos[e])) n += x.n; }
     if (/^alt/.test(mode || '')) { const a = own.filter(x => x.k === 'alt')[+mode.slice(3)]; if (a) n = less(n, a.n); }
@@ -1886,10 +2039,10 @@
     }
     if (/PERMANENT/.test(T) || /PERMANENT/.test(al)) { ev(s, { k: 'perm', p, id }); ev(s, { k: 'permIn', p, id }); }
     if (T === 'SPELL' || al === 'SPELL') ev(s, { k: 'spell', p, id });
-    ev(s, { k: 'card', p, id, from, bc: num(fromRes ? d.rc : d.c) });
+    ev(s, { k: 'card', p, id, from, e: body ? e : null, bc: num(fromRes ? d.rc : d.c) });
     s.played = (s.played || 0) + 1; refresh(s); step(s, 'play', { id });
     // Effets : d'abord ceux de la carte, puis ceux qu'on lui a préparés
-    const A = [], ctx = { e: body ? e : null, fromHand: from === 'hand' }, rs = nx.some(x => x.r) && from === 'hand' && T === 'CHARACTER'; let manual = 0;
+    const A = [], ctx = { e: body ? e : null, fromHand: from === 'hand' }, rs = nx.some(x => x.r) && from === 'hand' && T === 'CHARACTER', r1 = rs && !nx.some(x => x.r > 1); let manual = 0;
     for (const x of nx) if (x.acts) for (const y of x.acts) doAction(s, p, id, y, DBX, { target: id, e });
     const muted = body && active(s).some(a => a.d.k === 'mute' && a.p === 1 - p && (a.e === e || kwOf(s, a.id, 'gigantic')));
     if (muted) log(s, '→ ses capacités sont bloquées par la carte en face.');
@@ -1899,8 +2052,10 @@
         let ok = false, y = null; if (x.k === 'play') { ok = x.tr.includes('{j}') || (x.tr.includes('{h}') && from !== 'reserve' && !o.noH) || (x.tr.includes('{r}') && (fromRes || rs)); }
         else if (x.k === 'txt' && T === 'SPELL') ok = !isStat(x);
         if (!ok) continue; y = actsOf(x); if (!y) { manual++; log(s, '⚠ ' + cname(s, id, DBX) + ' : une partie de l’effet est à appliquer à la main.'); continue; }
-        A.push({ k: 'ab', acts: y, ci: { r: c.ref, s: 'x', i: x.i } });
+        const Y = { k: 'ab', acts: y, ci: { r: c.ref, s: 'x', i: x.i } };
+        if (r1 && x.k === 'play' && x.tr.includes('{r}') && !x.tr.includes('{j}') && !x.tr.includes('{h}')) { if (!A.r1) A.push(A.r1 = { k: 'pick1', L: [] }); A.r1.L.push(Y); } else A.push(Y);
       }
+      if (A.r1 && A.r1.L.length < 2) A[A.indexOf(A.r1)] = A.r1.L[0];
       if (T === 'CHARACTER' && (fromRes || rs)) for (const a of active(s)) if (a.d.k === 'give' && a.p === p && (!a.d.sub || subtypesOf(s, id, DBX).includes(a.d.sub))) A.push({ k: 'ab', acts: parseBody(a.d.b), ci: null });
     }
     if (o.mode === 'scout') A.push({ k: 'selfReserve' });
@@ -1933,7 +2088,7 @@
       if (!err) for (const k of C) {
         if (k.k === 'T' && c.ex) err = 'Déjà épuisée.'; if (k.k === 'M' && readyMana(P) < k.n + B.more) err = 'Pas assez de mana.'; if (k.k === 'C' && ((c.ctr || {})[k.name] || 0) < k.n) err = 'Pas assez de compteurs.';
         if (k.k === 'X') { mx = readyMana(P); if (B.capX) mx = Math.min(mx, countPer(s, p, id, B.capX, DBX, {}) || 0); if (mx < 1) err = 'X vaudrait 0.'; } if (k.k === 'CX') { mx = (c.ctr || {})[k.name] || 0; if (mx < 1) err = 'Pas assez de compteurs.'; }
-        if (k.k === 'do') for (const y of k.acts) if (y.k === 'choose' && !hasTargets(s, mkCh(s, p, id, y, {}), DBX)) err = 'Rien à payer.';
+        if (k.k === 'do') for (const y of k.acts) if (y.k === 'choose' && !NOZ.includes(y.kind) && !hasTargets(s, mkCh(s, p, id, y, {}), DBX)) err = 'Rien à payer.';
       }
       if (!err && B.more && s.first !== p && readyMana(P) < B.more) err = 'Pas assez de mana.'; if (!err && B.first && s.first !== p) err = 'Seulement si tu es premier joueur.';
       out.push(Object.assign({ id, i: A.i, s: sec, err, mx, auto: sec === 'sup' || !!C }, x || {}));
@@ -1974,29 +2129,31 @@
     const d = e.tk ? (TOKF[e.tk.n] || NOF) : DBX[e.ref] || NOF, li = e.li, T = li ? li.t : e.tk ? 'CHARACTER' : d.t, sub = li ? li.sub : e.tk && s.cards[e.id] ? subtypesOf(s, e.id, DBX) : (d.ste || []).map(x => x.replace(/#/g, '').toLowerCase()), al = alsoT(d);
     if (f.ty && !(f.ty === 'C' ? T === 'CHARACTER' : f.ty === 'S' ? T === 'SPELL' || al === 'SPELL' : f.ty === 'P' ? /PERMANENT/.test(T) || /PERMANENT/.test(al) : f.ty === 'CP' ? T === 'CHARACTER' || /PERMANENT/.test(T) : true)) return false;
     if (f.sub && !f.sub.some(x => sub.includes(x))) return false; if (f.nsub && f.nsub.some(x => sub.includes(x))) return false; if (f.tok === false && e.tk) return false; if (f.tok === true && !e.tk) return false;
+    if (f.terr || f.single || f.asc) { const r = e.e && regionOf(s, e.p, e.e); if (!r || (f.terr && !r.terr.includes(f.terr)) || (f.single && r.terr.length !== 1) || (f.asc && !((s.players[e.p].asc || {})[e.e]))) return false; }
     const hc = num(d.c), bc = e.bc != null ? e.bc : hc, v = f.bc ? bc : hc; if (f.min != null && v < f.min) return false; if (f.max != null && v > f.max) return false; if (f.bst != null && !(d.p || []).some(x => num(x) === f.bst)) return false; return true;
   }
   const sameExp = (s, e, id, w) => w.z === 'exp' && (w.e === e.e || !!kwOf(s, id, 'gigantic', null, w) || (!!s.cards[e.id] && !!kwOf(s, e.id, 'gigantic')));
   // [en-tête, événements, condition(s, e, id, w, m)]
   const TRIG = [
-    [/^when (another|an?) (non-token )?([a-z]+)(?: or (a token|[a-z]+))? joins (your expeditions|my expedition|your other expedition|the expedition facing me)$/, ['join', 'join1'], (s, e, id, w, m) => {
+    [/^when (another|an?) (non-token )?([a-z]+)(?: or (a token|[a-z]+))? joins (your expeditions|my expedition|your other expedition|the expedition facing me|one of your expeditions that(?:'s| is) behind)$/, ['join', 'join1'], (s, e, id, w, m) => {
       if (e.k === 'join1' && m[5] === 'your expeditions') return false; if (e.ref === undefined || (e.id === id && m[1] === 'another')) return false; const sub = e.tk && s.cards[e.id] ? subtypesOf(s, e.id, DBX) : cardSubs(e);
       const is = x => x === 'character' ? true : x === 'a token' ? !!e.tk || !!(DBX[e.ref] || {}).sig : sub.includes(x); if (!(is(m[3]) || (m[4] && is(m[4])))) return false; if (m[2] && (e.tk || (DBX[e.ref] || {}).sig)) return false;
-      if (m[5] === 'the expedition facing me') return w.p !== e.p && sameExp(s, e, id, w); if (w.p !== e.p) return false; if (m[5] === 'your expeditions') return true; if (m[5] === 'my expedition') return id !== e.id && sameExp(s, e, id, w); return w.z === 'exp' && w.e !== e.e && id !== e.id;
+      if (m[5] === 'the expedition facing me') return w.p !== e.p && sameExp(s, e, id, w); if (w.p !== e.p) return false; if (/behind/.test(m[5])) return e.k !== 'join1' && behind(s, w.p, e.e); if (m[5] === 'your expeditions') return true; if (m[5] === 'my expedition') return id !== e.id && sameExp(s, e, id, w); return w.z === 'exp' && w.e !== e.e && id !== e.id;
     }],
     [/^when you play (another |an? )(.+?)( from reserve)?$/, ['card'], (s, e, id, w, m, h) => { if (w.p !== e.p) return false; if (id === e.id) return false; if (m[3] && e.from !== 'reserve') return false; const g = m[2].match(/^character with hand cost greater than or equal to my number of (\w+) counters$/); if (g) return (DBX[e.ref] || {}).t === 'CHARACTER' && num(DBX[e.ref].c) >= ((s.cards[id].ctr || {})[g[1]] || 0); const f = nounF(m[2]); return !!f && cardIs(s, e, f); }],
     [/^when an opponent plays (an? )(.+?)( from reserve)?$/, ['card'], (s, e, id, w, m) => { if (w.p === e.p || (m[3] && e.from !== 'reserve')) return false; const f = nounF(m[2]); return !!f && cardIs(s, e, f); }],
     [/^when i gain (?:1|one) or more boosts$/, ['boost'], (s, e, id) => id === e.id], [/^when a character( you control| in your reserve)? gains (?:1|one) or more boosts$/, ['boost'], (s, e, id, w, m) => !m[1] ? true : w.p === e.p && (m[1] === ' you control' ? e.z === 'exp' : e.z === 'reserve')],
-    [/^when i gain \[\[(\w+)\]\]$/, ['flag'], (s, e, id, w, m) => id === e.id && e.f === m[1]], [/^when a character you control gains \[\[(\w+)\]\]$/, ['flag'], (s, e, id, w, m) => w.p === e.p && e.f === m[1]],
+    [/^when i gain \[\[(\w+)\]\]$/, ['flag'], (s, e, id, w, m) => id === e.id && e.f === m[1]], [/^when (a|another) character you control gains \[\[(\w+)\]\]$/, ['flag'], (s, e, id, w, m) => w.p === e.p && e.f === m[2] && (m[1] === 'a' || id !== e.id)], [/^when a non-token character you control gains (?:1|one) or more boosts$/, ['boost'], (s, e, id, w) => w.p === e.p && e.z === 'exp' && !!s.cards[e.id] && !s.cards[e.id].tok && !(DBX[s.cards[e.id].ref] || {}).sig],
     [/^when an opponent draws one or more cards or (?:does \[resupply\]|\[resupplies\])$/, ['draw', 'resup'], (s, e, id, w) => w.p !== e.p], [/^when you draw one or more cards$/, ['draw'], (s, e, id, w) => w.p === e.p],
     [/^when a card leaves your reserve during the afternoon$/, ['resOut'], (s, e, id, w) => w.p === e.p && s.step === 'AFTERNOON' && id !== e.id], [/^when a card goes from your deck or hand to reserve$/, ['resIn'], (s, e, id, w) => w.p === e.p && ['deck', 'hand'].includes(e.from)], [/^when you put a card from your hand in reserve$/, ['resIn'], (s, e, id, w) => w.p === e.p && e.from === 'hand'],
     [/^when you exhaust a card in reserve$/, ['exRes'], (s, e, id, w) => w.p === e.p], [/^when you make a \[gift\]$/, ['gift'], (s, e, id, w) => w.p === e.p],
     [/^when a (non-token )?character leaves your expeditions$/, ['leave', 'xout'], (s, e, id, w, m) => w.p === e.p && id !== e.id && (e.k === 'xout' || e.chr) && !(m[1] && e.tk)],
-    [/^when a card joins the discard pile$/, ['disc'], (s, e, id) => id !== e.id], [/^when you discard a card from your hand( or your reserve)?$/, ['disc'], (s, e, id, w, m) => w.p === e.p && id !== e.id && !e.play && (e.from === 'hand' || (!!m[1] && e.from === 'reserve'))], [/^when a card is discarded from your hand$/, ['disc'], (s, e, id, w) => w.p === e.p && !e.play && e.from === 'hand'], [/^when a card goes directly from your hand to reserve$/, ['resIn'], (s, e, id, w) => w.p === e.p && e.from === 'hand'], [/^when i'm discarded from your hand$/, ['disc'], (s, e, id) => id === e.id && e.from === 'hand'],
+    [/^when a card (?:joins|goes to) the discard pile$/, ['disc'], (s, e, id) => id !== e.id], [/^when you discard a card from your hand( or your reserve)?$/, ['disc'], (s, e, id, w, m) => w.p === e.p && id !== e.id && !e.play && (e.from === 'hand' || (!!m[1] && e.from === 'reserve'))], [/^when a card is discarded from your hand$/, ['disc'], (s, e, id, w) => w.p === e.p && !e.play && e.from === 'hand'], [/^when a card goes directly from your hand to reserve$/, ['resIn'], (s, e, id, w) => w.p === e.p && e.from === 'hand'], [/^when i'm discarded from your hand$/, ['disc'], (s, e, id) => id === e.id && e.from === 'hand'],
     [/^when you sacrifice (another |an? )(.+)$/, ['sac'], (s, e, id, w, m) => { if (w.p !== e.p || (m[1] === 'another ' && id === e.id)) return false; const f = nounF(m[2]); return !!f && cardIs(s, e, f); }],
     [/^when i'm sacrificed(?:, if i was (not )?\[\[fleeting\]\])?$/, ['sac'], (s, e, id, w, m, h) => id === e.id && (!/if i was/.test(h) || (m[1] ? !e.fl : !!e.fl))],
     [/^when i leave the expedition zone(?:, if i was \[\[fleeting\]\])?$/, ['leave'], (s, e, id, w, m, h) => id === e.id && (!/if i was/.test(h) || !!e.fl)], [/^when i leave the expedition zone, for each of my boosts$/, ['leave'], (s, e, id) => id === e.id && e.b > 0], [/^when i leave an \[\[ascended\]\] expedition$/, ['leave'], (s, e, id) => id === e.id && !!e.asc], [/^when i leave your landmark zone$/, ['lmOut'], (s, e, id) => id === e.id],
     [/^when i go to (?:your )?reserve from (the expedition zone|your expeditions|your hand|anywhere)(?:, if i had (\d+) or more boosts)?$/, ['leave', 'handRes'], (s, e, id, w, m) => id === e.id && (e.k === 'handRes' ? /hand|anywhere/.test(m[1]) : /exped|anywhere/.test(m[1]) && e.to === 'reserve') && (!m[2] || (e.b || 0) >= +m[2])],
+    [/^when any player passes$/, ['pass'], () => true], [/^when you create one or more tokens$/, ['tokc'], (s, e, id, w) => w.p === e.p && !e.copy && !e.i], [/^when a \{([dt])\} ability is activated on your turn$/, ['ab'], (s, e, id, w, m) => s.ap === w.p && e.w === m[1]], [/^when i leave the expedition zone, if i was \[\[boosted\]\]$/, ['leave'], (s, e, id) => id === e.id && (e.b || 0) > 0],
     [/^when you pass( first| after your opponents?)?$/, ['pass'], (s, e, id, w, m) => w.p === e.p && (!m[1] || (m[1] === ' first' ? e.first : !e.first))], [/^when an opponent passes$/, ['pass'], (s, e, id, w) => w.p !== e.p],
     [/^when you create a token( character)?$/, ['tokc'], (s, e, id, w, m) => w.p === e.p && !e.copy && (!m[1] || !e.lm)], [/^when another permanent joins your expeditions or landmarks$/, ['permIn'], (s, e, id, w) => w.p === e.p && id !== e.id],
     [/^when you roll one or more dice$/, ['dice'], (s, e, id, w) => w.p === e.p], [/^the first time you roll a die each day$/, ['dice'], (s, e, id, w) => w.p === e.p && e.first], [/^when you reveal a card this way$/, ['rev'], (s, e, id, w) => w.p === e.p],
@@ -2090,6 +2247,7 @@
       case 'reveal': log(s, '→ ' + P.name + ' révèle ' + nm + '.'); break;
       case 'switch': switchExp(s, target); break; case 'defect': defect(s, target); break;
       case 'take': doMore(s, p, src, { k: 'itTake' }, cx); break;
+      case 'swapLi': { const L = ctx.li, X = L && s.cards[L.id], Y = s.cards[target]; if (X && Y && X !== Y) { const b = X.boost; X.boost = Y.boost; Y.boost = b; log(s, '→ ' + L.n + ' et ' + nm + ' échangent leurs boosts.'); } break; }
       case 'toDeckTop': case 'toDeck': log(s, '→ ' + nm + ' retourne sur le dessus du deck de son propriétaire.'); moveTo(s, target, 'deck', null, true); break;
       case 'toDeckX': { const X = s.players[c.owner], r = rollOf(s, ctx) || 1; log(s, '→ ' + nm + ' va en ' + r + (r === 1 ? 're' : 'e') + ' position du deck de ' + X.name + '.'); moveTo(s, target, 'deck', null, true); const i = X.deck.indexOf(target); if (i >= 0) { X.deck.splice(i, 1); X.deck.splice(Math.min(r - 1, X.deck.length), 0, target); } break; }
       case 'clearBoost': c.boost = 0; log(s, '→ ' + nm + ' perd tous ses boosts.'); break;
@@ -2099,7 +2257,7 @@
       case 'unflag': c[a.f] = false; log(s, '→ ' + nm + ' perd ' + FN[a.f] + '.'); break;
       case 'toMana': log(s, '→ ' + (W.z === 'hand' ? 'une carte de ' + P.name : nm) + ' va dans le mana de son propriétaire' + (a.ready ? '' : ' (épuisée)') + '.'); moveTo(s, target, 'mana', null, false, { ready: a.ready }); break;
       case 'toHand': log(s, '→ ' + nm + ' retourne dans la main de son propriétaire.'); moveTo(s, target, 'hand'); break;
-      case 'discard': if (a.sac) sacrifice(s, target); else { log(s, '→ ' + (W.z === 'hand' ? s.players[W.p].name + ' défausse ' + nm + ' de sa main.' : nm + ' est défaussée.')); moveTo(s, target, 'discard'); } break;
+      case 'discard': if (a.sac && ['exp', 'lm'].includes(W.z)) sacrifice(s, target); else { log(s, '→ ' + (W.z === 'hand' ? s.players[W.p].name + ' défausse ' + nm + ' de sa main.' : nm + ' est défaussée.')); moveTo(s, target, 'discard'); } break;
       case 'boost': { const n = addBoost(s, target, a.n); if (n) log(s, '→ ' + nm + (n > 0 ? ' gagne ' : ' perd ') + Math.abs(n) + ' boost(s).'); break; }
       case 'flag': if (a.ready) { c.ex = false; log(s, '→ ' + nm + ' se redresse.'); } else if (a.f === 'ex') { exhaust(s, target, p); log(s, '→ ' + nm + ' est épuisée.'); } else if (setFlag(s, target, a.f, true)) log(s, '→ ' + nm + ' devient ' + FN[a.f] + '.'); break;
       case 'toReserve': log(s, '→ ' + (W.z === 'hand' ? 'une carte de la main de ' + s.players[W.p].name + ' va en réserve : ' + nm : c.tok ? 'le jeton ' + nm + ' quitte le jeu' : c.fleeting && W.z === 'exp' ? nm + ' est fugace : défaussée' : nm + ' va en réserve') + (a.ex ? ' (épuisée)' : '') + '.'); moveTo(s, target, 'reserve'); if (a.ex && s.cards[target] && (where(s, target) || {}).z === 'reserve') s.cards[target].ex = true; break;
@@ -2239,7 +2397,7 @@
           if (s.nightManual && !(s.ready[0] && s.ready[1]) && s.pending !== 'night-done') { if (s.pending !== 'night') { s.pending = 'night'; if (Array.isArray(s.nightManual)) s.ready = [!s.nightManual[0], !s.nightManual[1]]; log(s, 'Nuit : appliquez les effets « À la Nuit », puis validez.'); } return; }
           s.pending = null; s.ready = [false, false];
           rest(s, db); step(s, 'night');
-          if (s.afterRest && s.afterRest.length) { const L = s.afterRest; s.afterRest = []; L.forEach(x => runActs(s, x.p, x.self, [x.act], Object.assign({}, x.ctx))); }
+          if (s.afterRest && s.afterRest.length) { const L = s.afterRest; s.afterRest = []; L.forEach(x => runActs(s, x.p, x.self, x.acts || [x.act], Object.assign({}, x.ctx))); }
           s.step = 'CLEANUP'; if (s.choices.length) return; continue;
         case 'CLEANUP': {
           if (s.cleanDay !== s.day) { s.cleanDay = s.day; s.ready = [false, false]; }
@@ -2405,6 +2563,8 @@
     };
     look(d.xe); if (d.ee) look(d.ee, true); return out;
   }
-  const api = { CTN, tokFiche: n => TOKF[n] || null, onStep: null, playCost: (s, p, id, db) => playCost(s, p, id, db), modes, quicks, playable: (s, p, id, db, e, m) => { use(db); return playable(s, p, id, null, e, m); }, canTarget, toughOf: (s, ch, id, db) => { use(db); return ch.kind === 'flt' ? toughCost(s, ch, id, where(s, id)) : 0; }, supportBody, parseBody, clauses, missing, newGame, addPlayer, advance, act, view, totals, statsOf: (s, id, db) => { use(db); return statsOf(s, id, active(s)); }, hasDefender, blocked: (s, p, e, db) => { use(db); const m = movesOf(s).find(x => x[0] === p && x[1] === e); return m ? m[4] : null; }, hasKw: (s, id, w, db) => { use(db); return kwOf(s, id, w); }, prep, kw, num, distance, readyMana, LAST };
+  // Lecture d'une carte, pour les contrôles : ses capacités et ce que le moteur en fera
+  const reading = d => [d.xe, d.ee].map(t => ({ a: abil(t || '').map(A => ({ k: A.k, h: A.h, tr: A.tr, cost: A.cost, y: A.k === 'txt' && d.t !== 'SPELL' ? null : actsOf(A) })), st: statics(t || ''), self: selfCosts(t || '') }));
+  const api = { reading, CTN, tokFiche: n => TOKF[n] || null, onStep: null, playCost: (s, p, id, db) => playCost(s, p, id, db), modes, quicks, playable: (s, p, id, db, e, m) => { use(db); return playable(s, p, id, null, e, m); }, canTarget, toughOf: (s, ch, id, db) => { use(db); return ch.kind === 'flt' ? toughCost(s, ch, id, where(s, id)) : 0; }, supportBody, parseBody, clauses, missing, newGame, addPlayer, advance, act, view, totals, statsOf: (s, id, db) => { use(db); return statsOf(s, id, active(s)); }, hasDefender, blocked: (s, p, e, db) => { use(db); const m = movesOf(s).find(x => x[0] === p && x[1] === e); return m ? m[4] : null; }, hasKw: (s, id, w, db) => { use(db); return kwOf(s, id, w); }, prep, kw, num, distance, readyMana, LAST };
   root.AlteredEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

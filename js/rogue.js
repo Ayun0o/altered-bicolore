@@ -63,6 +63,8 @@
   const fam = r => r.replace(/_(C|R\d|U_\d+)$/, '');
   const num = v => parseInt(String(v ?? '').replace(/#/g, ''), 10) || 0;
   const NM = c => (EN() ? c.en : c.n) || c.n;
+  // Seuls les personnages des six premiers sets existent en vraie unique (ni les sorts, ni les permanents, ni le set 7)
+  const hasUq = c => !!c && c.t === 'CHARACTER' && /^ALT_(CORE|ALIZE|BISE|CYCLONE|DUSTER|EOLE)_B_/.test(c.r);
 
   // ---- Cartes altérées : une « unique » fabriquée à partir d'une carte, avec ses stats modifiées ----
   const CH = c => c.t === 'CHARACTER';
@@ -131,7 +133,7 @@
     const n = 3 + T(run, 'wide'), pr = mini ? 1 : Math.min(.95, rareChance(fi) + [0, .1, .2, .2][rl]), pu = mini || rl >= 3 ? .05 : 0, out = [];
     for (let k = 0; k < n * 4 && out.length < n; k++) {
       const src = sec && R() < .5 ? sec : own, u = R() < pu, rare = u || R() < pr, list = rare && src.R.length ? src.R : src.C.length ? src.C : src.R;
-      if (!list.length) continue; const c = list.shift(); if (out.some(x => x === c.r || (isQ(x) && qBase(x) === c.r))) continue;
+      if (!list.length) continue; const iu = u ? list.findIndex(hasUq) : 0; if (iu < 0) continue; const c = list.splice(iu, 1)[0]; if (out.some(x => x === c.r || (isQ(x) && qBase(x) === c.r))) continue;
       out.push(u ? '?U:' + c.r : c.r);
     }
     return out;
@@ -141,16 +143,19 @@
   // Mutation : la carte devient toujours une vraie unique tirée de la base communautaire (meilleure ou pire : c'est le pari)
   async function mutate(run, ref) {
     const DB = P().DB, b = DB[ref]; if (!b) return null;
-    const m = fam(ref).match(/^ALT_([A-Z0-9]+)_B_([A-Z]{2})_(\d+)$/);
+    const m = fam(ref).match(/^ALT_([A-Z0-9]+)_B_([A-Z]{2})_(\d+)$/), F = b.f; // elle garde sa faction : jamais une unique d'une autre couleur que celle du deck
+    const keep = u => { u.alt = ['U']; run.uq[u.r] = u; DB[u.r] = u; return u.r; };
     if (m && window.AltUniques) {
+      const L = (await AltUniques.bank(DB[fam(ref) + '_R1'] || b, F)).filter(u => !run.uq[u.r]); if (L.length) return keep(AltUniques.sanitize(L[Math.floor(Math.random() * L.length)]));
+      // Pas dans la banque du site : on va voir dans la base communautaire
       for (const set of m[1] === 'CORE' ? ['CORE', 'COREKS'] : [m[1]]) {
         try {
           const res = await fetch('https://api.github.com/repos/Altered-Community/databases/contents/' + set + '/' + m[2] + '/' + m[3]);
           if (!res.ok) continue; const list = (await res.json()).filter(x => /_U_\d+\.json$/.test(x.name)); if (!list.length) continue;
-          for (let k = 0; k < 3; k++) {
+          for (let k = 0; k < 8; k++) {
             const it = list[Math.floor(Math.random() * list.length)], uref = it.name.replace('.json', '').replace('_' + set + '_', '_' + m[1] + '_');
-            const c = await AltUniques.fetchRef(uref); const u = c && AltUniques.sanitize(c);
-            if (u) { u.alt = ['U']; run.uq[u.r] = u; DB[u.r] = u; return u.r; }
+            const c = await AltUniques.fetchRef(uref); const u = c && c.f === F && AltUniques.sanitize(c);
+            if (u) return keep(u);
           }
         } catch (e) { }
       }
@@ -252,11 +257,11 @@
         '</div>' + deckBar(run, ((run.rr | 0) ? '<button data-rg="reroll"' + (rw.busy ? ' disabled' : '') + '>🎲 ' + L('Relancer', 'Reroll') + ' (' + run.rr + ')</button>' : '') + '<button data-rg="draftskip"' + (rw.busy ? ' disabled' : '') + '>' + L('Ne rien prendre', 'Take nothing') + '</button>'));
     } else if (rw.step === 'boon') {
       const ups = rw.ups || [], free = !!rw.free, res = rw.res || [], pick = T(run, 'pickup');
-      const canMut = free ? (r => P().DB[r].t !== 'HERO' && !P().DB[r].u && P().DB[r].v !== 'E') : (r => P().DB[r].y === 'R' && P().DB[r].v !== 'E'), hasMut = Object.keys(run.deck.cards).some(canMut);
+      const canMut = r => hasUq(P().DB[r]) && !P().DB[r].u && P().DB[r].v !== 'E' && (free || P().DB[r].y === 'R'), hasMut = Object.keys(run.deck.cards).some(canMut);
       const tile = '<div class="rgact">' + (free ? '<p>🎁 ' + L('<b>Mutation offerte</b> : une carte de ton deck devient une <b>vraie unique</b> tirée au hasard.', '<b>Free mutation</b>: a card from your deck becomes a random <b>real unique</b>.') + '</p>'
           : '<p>' + L('…ou une <b>mutation</b> : une <b>rare</b> de ton deck devient une <b>vraie unique</b> tirée au hasard.', '…or a <b>mutation</b>: a <b>rare</b> from your deck becomes a random <b>real unique</b>.') + '</p>') +
         '<button class="pri" data-rg="mutpick"' + (rw.busy || !hasMut ? ' disabled' : '') + '>🎲 ' + L('Mutation', 'Mutation') + '</button>' +
-        (!hasMut ? '<p class="small">' + L('Il te faut d’abord une rare : améliore une commune, puis fais-la muter plus tard.', 'You need a rare first: upgrade a common, then mutate it later.') + '</p>' : '') +
+        (!hasMut ? '<p class="small">' + L('Il te faut d’abord un personnage rare : améliore une commune, puis fais-la muter plus tard.', 'You need a rare Character first: upgrade a common, then mutate it later.') + '</p>' : '') +
         (!free && !pick && ups.length && (run.rr | 0) ? '<button data-rg="uprr">🎲 ' + L('Relancer les améliorations', 'Reroll the upgrades') + ' (' + run.rr + ')</button>' : '') +
         '<div class="rgactr"><button data-rg="org">🃏 ' + L('Voir mon deck', 'View my deck') + ' (' + deckCount(run.deck) + ')</button><button data-rg="boonskip"' + (rw.busy ? ' disabled' : '') + '>' + L('Passer', 'Skip') + '</button></div></div>';
       const upPart = free ? '<div class="rgups">' + tile + '</div>' : '<p><b>2/2</b> · ' + L('Améliore une carte en rare', 'Upgrade a card to rare') + (rw.upsLeft > 1 ? ' (' + L('encore ', '') + rw.upsLeft + L('', ' left') + ')' : '') + '…</p>' +
@@ -265,7 +270,7 @@
       // Fenêtres par-dessus : choix de la carte à faire muter, attente, résultat
       let ov = '';
       if (res.length === 1) ov = '<div class="rgmodal"><div class="rgmres"><span class="rgmt">✨ ' + L('Ta nouvelle unique', 'Your new unique') + '</span><div class="rgpair">' + img(rw.from) + '<span class="rgarr">→</span>' + img(res[0]) + '</div>' +
-          '<div class="row" style="justify-content:center;gap:8px">' + ((run.rr | 0) ? '<button data-rg="mutrr">🎲 ' + L('Relancer l’unique', 'Reroll the unique') + ' (' + run.rr + ')</button>' : '') + '<button class="pri" data-rg="mutkeep" data-k="0">' + L('Continuer', 'Continue') + ' ➜</button></div><span class="small">' + L('Survole ou appuie longuement sur une carte pour la lire · Espace pour continuer', 'Hover or long-press a card to read it · Space to continue') + '</span></div></div>';
+          '<div class="row" style="justify-content:center;gap:8px">' + ((run.rr | 0) ? '<button data-rg="mutrr">🎲 ' + L('Relancer l’unique', 'Reroll the unique') + ' (' + run.rr + ')</button>' : '') + '<button class="pri" data-rg="mutkeep" data-k="0">' + L('Continuer', 'Continue') + ' ➜</button></div><span class="small rgkey">' + L('Espace pour continuer', 'Space to continue') + '</span></div></div>';
       else if (res.length) ov = '<div class="rgmodal"><div class="rgmbox"><h3>' + L('Choisis ton unique', 'Pick your unique') + '</h3><div class="rgoffers" style="justify-content:center">' + res.map((r, k) => '<button class="rgoffer" data-rg="mutkeep" data-k="' + k + '">' + img(r) + '</button>').join('') + '</div>' + ((run.rr | 0) ? '<div class="row" style="justify-content:center"><button data-rg="mutrr">🎲 ' + L('Relancer l’unique', 'Reroll the unique') + ' (' + run.rr + ')</button></div>' : '') + '</div></div>';
       else if (rw.busy) ov = '<div class="rgmodal"><div class="rgmbox" style="text-align:center"><h3>⏳ ' + L('Mutation en cours…', 'Mutating…') + '</h3></div></div>';
       else if (rw.picking) ov = '<div class="rgmodal"><div class="rgmbox"><div class="row"><h3 style="margin:0 auto 0 0">🎲 ' + L('Quelle carte faire muter ?', 'Which card to mutate?') + '</h3><button data-rg="mutpick">✕ ' + L('Annuler', 'Cancel') + '</button></div>' + deckView(run, 'mut', canMut) + '</div></div>';
