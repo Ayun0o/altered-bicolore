@@ -1,0 +1,15 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Essai de liaison</title></head><body><pre id="o">Essai…
+</pre><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+const o=document.getElementById('o'),say=t=>{o.textContent+=t+'\n'},U='https://rwvrdaytkarbehcljicr.supabase.co',K='sb_publishable_r9FsSdpXs7hDjcj6NQUL7Q_pRuwfPoq',wait=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{try{
+ const mk=()=>supabase.createClient(U,K,{auth:{persistSession:false,autoRefreshToken:false,storageKey:'rt'+Math.random()}}),A=mk(),B=mk(),nm='altbi-essai-'+Math.random().toString(36).slice(2,8);
+ const got={},a=A.channel(nm,{config:{broadcast:{self:false,ack:true},presence:{key:'a'}}}),b=B.channel(nm,{config:{broadcast:{self:false,ack:true},presence:{key:'b'}}});
+ b.on('broadcast',{event:'m'},x=>{got[x.payload.i]=Math.round(performance.now()-x.payload.t)});b.on('presence',{event:'sync'},()=>say('presence vue par B : '+Object.keys(b.presenceState()).join(',')));
+ const sub=(c,n)=>new Promise(r=>{const t0=performance.now();const T=setTimeout(()=>r(n+' : pas de réponse'),12000);c.subscribe((s,e)=>{if(s==='SUBSCRIBED'){clearTimeout(T);r(n+' : '+s+' en '+Math.round(performance.now()-t0)+' ms')}else if(s!=='CLOSED'){clearTimeout(T);r(n+' : '+s+' '+(e&&e.message||''))}})});
+ say(await sub(a,'A'));say(await sub(b,'B'));await a.track({n:'A'});await b.track({n:'B'});await wait(1200);
+ for(const k of [1,50,100,200,240,300,900]){const r=await a.send({type:'broadcast',event:'m',payload:{i:k,t:performance.now(),d:'x'.repeat(k*1000)}});await wait(1500);say(k+' Ko : envoi '+r+', reçu '+(got[k]!=null?got[k]+' ms':'non'))}
+ let n=0;b.on('broadcast',{event:'n'},()=>n++);for(let i=0;i<30;i++)a.send({type:'broadcast',event:'n',payload:{i}});await wait(2500);say('rafale de 30 : '+n+' reçus');
+ const d=await A.from('decks').select('id').limit(1);say('decks sans compte : '+JSON.stringify(d.error?d.error.message:d.data));
+ const g=await A.from('daily_runs').select('day').limit(1);say('classement : '+JSON.stringify(g.error?g.error.message:g.data));
+ say('FIN')}catch(e){say('erreur '+e.message)}})();
+</script></body></html>
