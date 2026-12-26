@@ -1,0 +1,14 @@
+// Banque locale de vraies uniques : un fichier par set et faction, les phrases rangées une seule fois. node bank.js <par famille et faction> [ecrire]
+const fs=require('fs'),zlib=require('zlib');const {E}=require('./uqcov.js');const R='/home/claude/altered-bicolore';const cards=require(R+'/cards.json');const db={};for(const c of cards)db[c.r]=c;
+const max=+(process.argv[2]||99),out=process.argv[3];const L=fs.readFileSync('uqall.jsonl','utf8').trim().split('\n').map(l=>JSON.parse(l));
+const sp=t=>String(t||'').split(/\s{2,}(?!•)/).filter(Boolean);const T={};const why={};const no=(k,c)=>{why[k]=why[k]||[0,c.r];why[k][0]++};const seen=new Set();let kept=0;
+let seed=7;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};L.forEach(c=>c.z=rnd());L.sort((a,b)=>a.z-b.z);
+for(const c of L){const m=c.r.match(/^ALT_([A-Z]+)_B_([A-Z]{2})_(\d+)_U_(\d+)$/);if(!m){no('référence',c);continue}if(m[1]==='COREKS'){no('COREKS (même numéro qu’une CORE possible)',c);continue}const set=m[1],fam='ALT_'+set+'_B_'+m[2]+'_'+m[3],b=db[fam+'_R1']||db[fam+'_C'];
+  if(c.sus){no('suspendue',c);continue}if(!b){no('famille inconnue',c);continue}const X=sp(c.x),XE=sp(c.xe),Y=sp(c.e),YE=sp(c.ee);if(X.length!==XE.length||Y.length!==YE.length){no('paragraphes',c);continue}if(E.missing(c).length){no('phrase non lue',c);continue}
+  if([c.x,c.e].some(t=>/\[\]|undefined/.test(t))||(c.xe&&c.x===c.xe)){no('texte abîmé ou pas traduit',c);continue}if(c.n!==b.n||c.en!==b.en)no('(nom différent)',c);if(JSON.stringify(c.ste)!==JSON.stringify(b.ste))no('(sous-types différents)',c);if(JSON.stringify(c.st)!==JSON.stringify(b.st))no('(sous-types FR différents)',c);
+  const k=set+'_'+m[2],o=T[k]=T[k]||{fam:{},ph:new Map(),n:0};const f=o.fam[m[3]]=o.fam[m[3]]||{};const G=f[c.f]=f[c.f]||[];if(G.length>=max)continue;const id=k+m[3]+'_'+m[4];if(seen.has(id)){no('double',c);continue}seen.add(id);
+  if(JSON.stringify([c.st,c.ste])!==JSON.stringify([b.st,b.ste]))(o.st=o.st||{})[m[3]]=[c.st,c.ste];const ix=(fr,en)=>{const q=en+'\u0001'+fr;if(!o.ph.has(q))o.ph.set(q,o.ph.size);return o.ph.get(q)};
+  G.push([+m[4],+c.c,+c.rc,+c.p[0],+c.p[1],+c.p[2],XE.map((t,i)=>ix(X[i],t)),...(YE.length?[YE.map((t,i)=>ix(Y[i],t))]:[])]);if([c.c,c.rc,...c.p].some(v=>!/^\d+$/.test(v)))no('(nombre)',c);kept++;o.n++}
+console.log('gardées',kept,'écartées',why);let tot=0,gz=0;const files={};for(const k in T){const o=T[k];const ph=[...o.ph.keys()].map(q=>q.split('\u0001'));const s=JSON.stringify(Object.assign({p:ph,f:o.fam},o.st?{st:o.st}:{}));files[k]=s;tot+=s.length;const g=zlib.gzipSync(s).length;gz+=g;if(process.argv[4])console.log(k,o.n,'phrases',ph.length,s.length,g)}
+console.log('fichiers',Object.keys(files).length,'octets',tot,'compressé',gz,'max',Math.max(...Object.values(files).map(s=>s.length)));
+if(out==='ecrire'){fs.mkdirSync(R+'/uq',{recursive:true});for(const k in files)fs.writeFileSync(R+'/uq/'+k+'.json',files[k])}

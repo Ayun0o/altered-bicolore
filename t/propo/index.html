@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Altered bicolore : à toi de choisir</title>
+<meta name="claude:search" content="Page de choix pour le site Altered bicolore : une vingtaine de nouveautés proposées, avec captures d'écran, à valider une par une avec OK ou À revoir et une note. Aventure, écran de fin, uniques, parties à deux.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Spectral:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#12141b);--ink:light-dark(#171a22,#eef0f6);--mut:light-dark(#545b6b,#a7aec0);--line:light-dark(#d9dde6,#2c3140);--soft:light-dark(#f1f3f7,#1b1f2a);--or:#2f6fb5;--br:#b92b27;--ly:#b83e76;--yz:#5d47bd}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:Spectral,Georgia,serif;margin:0;line-height:1.08;text-wrap:balance}
+button,a.b{font:600 16px/1.2 Inter,system-ui,sans-serif;min-height:48px;border-radius:12px;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<style>
+.hero{background:var(--or);color:#fff;padding:calc(22px + env(safe-area-inset-top)) 18px 0;overflow:hidden}
+.hero .in{max-width:1120px;margin:auto;display:grid;gap:18px}
+.hero h1{font-size:clamp(34px,9.4vw,54px);font-weight:700}.hero p{margin:0;font-size:17px;max-width:34em;color:#ffffffeb}
+.hero a.b{justify-self:start;display:inline-grid;place-items:center;background:#fff;color:#173a66;padding:0 20px;text-decoration:none}
+.fan{position:relative;height:clamp(230px,62vw,330px);margin-top:4px}.fan img{position:absolute;bottom:-96px;width:min(46%,200px);border-radius:18px 18px 0 0;box-shadow:0 10px 40px #0007;border:3px solid #ffffff2e}
+.fan img:nth-child(1){left:50%;translate:-112% 26px;rotate:-7deg}.fan img:nth-child(2){left:50%;translate:12% 26px;rotate:7deg}.fan img:nth-child(3){left:50%;translate:-50% -18px}
+@media(min-width:860px){.hero{padding-top:44px}.hero .in{grid-template-columns:1fr 460px;align-items:center}.fan{height:360px;margin:0}}
+</style>
+<header class="hero"><div class="in"><div style="display:grid;gap:16px"><h1>Altered bicolore&nbsp;: à toi de choisir</h1><p>Ce qui était cassé est réparé, et déjà en ligne. Ici, ce que je te propose en plus : OK ou À revoir, tes réponses s’enregistrent toutes seules.</p><a class="b" href="https://ayun0o.github.io/altered-bicolore/essai.html" target="_blank" rel="noopener">Ouvrir la version d’essai</a></div><div class="fan" aria-hidden="true"><img src="map.webp" alt=""><img src="foe.webp" alt=""><img src="win.webp" alt=""></div></div></header>
+
+<style>
+section>h2{color:#fff;background:var(--c);margin:0;padding:22px 18px 6px;font-size:32px}section>p.s{background:var(--c);color:#ffffffe0;margin:0;padding:0 18px 18px;font-size:16px}
+section>h2>span,section>p.s>span{display:block;max-width:1120px;margin:auto}
+.g{max-width:1156px;margin:auto;padding:0 18px;display:grid;gap:0 34px}
+article{padding:26px 0 24px;border-bottom:1px solid var(--line);display:grid;gap:12px;align-content:start;scroll-margin-top:14px}
+article h3{font-size:25px}article p{margin:0;color:var(--mut)}article p b{color:var(--ink)}
+.pic{display:grid;gap:10px;background:#0c1024;border:0;border-radius:16px;overflow:hidden;padding:0;width:100%;min-height:0;cursor:zoom-in}.pic img{display:block;width:100%;height:auto}.pic.two{grid-template-columns:1fr 1fr;gap:3px}
+.ch{display:grid;gap:8px}.ch>span{font-weight:600}.ch>div{display:flex;flex-wrap:wrap;gap:8px}
+.ch button{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;font-weight:500;min-height:46px}.ch button[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#fff;font-weight:600}
+.ch i{font-style:normal;font-size:13px;font-weight:600;opacity:.75;margin-left:6px}
+.v{display:grid;grid-template-columns:1fr 1fr;gap:8px}.v.t{grid-template-columns:auto 1fr 1fr}
+.v button,.v a{border:1.5px solid var(--line);background:var(--soft);color:var(--ink);padding:0 10px;display:grid;place-items:center;text-decoration:none;text-align:center}
+.v a{border-color:var(--c);background:transparent;padding:0 14px}
+.v button[data-v=ok][aria-pressed=true]{background:#1f7a4d;border-color:#1f7a4d;color:#fff}.v button[data-v=non][aria-pressed=true]{background:#a63a1e;border-color:#a63a1e;color:#fff}
+textarea{width:100%;font:16px/1.4 Inter,system-ui,sans-serif;color:var(--ink);background:var(--soft);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;min-height:76px;resize:vertical}
+article:not(.open) textarea.n{display:none}
+.nt{justify-self:start;background:none;border:0;color:var(--mut);padding:0;text-decoration:underline;font-weight:500;min-height:40px}article.open .nt{display:none}
+@media(min-width:860px){.g{grid-template-columns:1fr 1fr}section>h2{padding-top:34px;font-size:38px}}
+</style>
+<main id="m"></main>
+
+<style>
+.wrap{max-width:1156px;margin:auto;padding:26px 18px}.wrap h2{font-size:28px;margin-bottom:12px}
+details{border-top:1px solid var(--line);padding:6px 0}summary{cursor:pointer;font:600 20px/1.3 Spectral,Georgia,serif;padding:14px 0}
+details ul{margin:0 0 14px;padding-left:20px;display:grid;gap:8px}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);padding:9px 14px calc(9px + env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+#bar>div{display:grid;gap:5px;font-size:14px;color:var(--mut)}#bar .p{height:7px;border-radius:4px;background:var(--line);overflow:hidden}#bar .p i{display:block;height:100%;width:0;background:#1f7a4d;transition:width .25s}
+#nx{background:var(--ink);color:var(--bg);border:0;padding:0 22px}
+dialog{border:0;padding:0;background:transparent;max-width:none;max-height:none;width:100vw;height:100dvh}dialog::backdrop{background:#06080fe8}
+dialog>div{width:100%;height:100%;display:flex;gap:12px;justify-content:center;align-items:center;padding:10px;overflow:auto;cursor:zoom-out}dialog img{max-width:100%;max-height:100%;border-radius:14px;object-fit:contain}dialog.two img{max-width:calc(50% - 6px)}dialog.long>div{align-items:flex-start}dialog.long img{max-height:none;width:min(100%,900px)}
+</style>
+<div class="wrap">
+<h2>Une autre idée ?</h2>
+<textarea id="idee" data-k="idee" aria-label="Une autre idée" placeholder="Écris-la ici, je la lirai."></textarea>
+<details style="margin-top:26px"><summary>Ce que j’ai corrigé cette nuit, déjà en ligne</summary><ul>
+<li><b>L’ordinateur joue enfin ses sorts et ses Permanents</b>, et ne garde plus 7 cartes en main. Trois niveaux au salon : Facile (celui d’avant), Normal, Difficile.</li>
+<li><b>On voit ce que joue l’adversaire</b> : son sort, son Permanent ou sa capacité s’affiche en grand, puis sa cible est entourée. Avant, un sort passait sans se voir.</li>
+<li><b>Les uniques sont vraiment jouées</b> : la table lit leurs effets, y compris en Réserve. Les 33 589 vraies uniques sont sur le site, une mutation tire dedans.</li>
+<li><b>Une partie ne se perd plus</b> quand le téléphone recharge la page : un bouton « Reprendre » l’attend au salon. En ligne, chacun peut revenir.</li>
+<li><b>Aventure sans avantage de départ</b>, comme tu l’avais demandé le 27 novembre : il vient avec la menace des talents. Les adversaires ont de vraies uniques.</li>
+<li><b>On peut quitter une partie</b> (il n’y avait pas de bouton), et revenir au salon à la fin.</li>
+<li><b>Sur téléphone</b> : appui long pour lire une carte pendant un choix, cartes de la Réserve à côté de la main quand elles sont permises.</li>
+<li><b>Les stats d’Aventure du compte</b> s’affichent sur tous les appareils.</li>
+</ul></details>
+</div>
+<div id="bar"><div><span id="cnt">…</span><div class="p"><i id="pg"></i></div></div><button id="nx" type="button">Suivant ↓</button></div>
+<dialog id="z" aria-label="Image en grand"><div id="zb"></div></dialog>
+
+<script>
+{
+const E='https://ayun0o.github.io/altered-bicolore/essai.html?ess=',D='https://ayun0o.github.io/altered-bicolore/essai-deck.html?ess=';
+const S=[
+ {c:'var(--or)',h:'Déjà codé',s:'Tu dis OK, je le mets sur le site. « Essayer » ouvre chaque nouveauté pour de vrai ; tes decks et ton Aventure n’y bougent pas.',L:[
+  {k:'foe',t:'L’adversaire annoncé',d:'Avant chaque combat, tu vois qui t’attend et la force de son deck.',p:['foe'],try:E+'boss'},
+  {k:'end',t:'Un vrai écran de fin',d:'La course jour après jour, et la carte qui a le plus fait avancer tes Expéditions.',p:['win','lose'],two:1,try:E+'win'},
+  {k:'tot',t:'Les totaux au doigt',d:'Sur téléphone, touche une carte : chaque Expédition montre son total si tu la joues là. Sur PC, le survol le fait déjà.',p:['tot'],try:E+'play'},
+  {k:'uq',t:'Les 33 589 vraies uniques',d:'À chercher par nom, effet ou coût, et à ajouter au deck.',p:['uq'],try:D+'u',q:'Elles se jouent où ?',o:['Partout','Contre l’ordi et en Libre*','Juste à regarder']},
+  {k:'img',t:'Le deck en une image',d:'Prête à coller dans Discord. L’effet des uniques est écrit dessous, en grand.',p:['deck'],long:1,try:D+'i'}]},
+ {c:'var(--br)',h:'L’Aventure, la suite',s:'Des maquettes : rien n’est codé. Les noms, les effets et les chiffres sont de moi.',L:[
+  {k:'map',t:'Un chemin à choisir',d:'À chaque étape, deux routes : un combat, une élite plus dure mais mieux payée, un atelier, une rencontre, un refuge qui rend un cœur.',p:['map']},
+  {k:'pow',t:'Un pouvoir par boss',d:'Une règle à lui, annoncée avant le combat. J’en ai essayé neuf en simulation : certains sont imbattables, d’autres se sentent à peine. Je réglerai son deck en face.',p:['pow']},
+  {k:'bless',t:'Une bénédiction après un mini-boss',d:'Un bonus parmi trois, jusqu’à la fin de l’aventure.',p:['bless']},
+  {k:'daily',t:'L’aventure du jour',d:'Même départ et mêmes adversaires pour tout le monde, avec un classement. Il te faudra lancer un petit script dans Supabase, comme pour les stats.'},
+  {k:'sync',t:'Ton Aventure te suit partout',d:'Pièces, talents et aventure en cours passent du PC au téléphone avec ton compte. Aujourd’hui, seules les stats suivent.'},
+  {k:'loss',t:'Après une défaite',d:'Aujourd’hui, tu gardes la même récompense, sans pièce.',only:1,q:'On change ?',o:['Ne rien changer','Moins de rares','Pas de récompense']},
+  {k:'exa',t:'Les Exaltées au draft',d:'Aujourd’hui, elles n’y sont jamais.',only:1,q:'Tu les veux ?',o:['Jamais','Après un mini-boss*','Partout']}]},
+ {c:'var(--ly)',h:'Jouer à deux',L:[
+  {k:'quick',t:'Trouver un adversaire',d:'Un bouton, et deux joueurs qui cherchent se retrouvent, sans code.'},
+  {k:'relay',t:'Une connexion de secours',d:'Quand deux appareils n’arrivent pas à se joindre (4G, box stricte), la partie passe par ton Supabase au lieu d’échouer.'},
+  {k:'seal',t:'Scellé à deux',d:'Chacun ouvre six boosters tirés au hasard et construit son deck avec.'},
+  {k:'timer',t:'Minuteur et meilleur des trois',d:'Au choix de celui qui crée la partie.'}]},
+ {c:'var(--yz)',h:'Petits plus',L:[
+  {k:'log',t:'Toucher un nom dans le journal',d:'La carte s’affiche en grand.'},
+  {k:'kw',t:'Les mots-clés reçus, visibles',d:'Coriace, Défenseur, Éternel… donnés par une autre carte s’affichent sur celle qui les reçoit.'},
+  {k:'hand',t:'Main d’essai',d:'Dans le deckbuilder, pioche tes six premières cartes autant de fois que tu veux.'},
+  {k:'sfx',t:'De vrais sons',d:'Ceux d’aujourd’hui sont fabriqués par le navigateur. Je peux mettre à la place la carte posée et les dés que tu as gardés pour Packs & Blades.'},
+  {k:'tok',t:'Les jetons des héros du set 7',d:'Faute d’image officielle, ils reprennent l’illustration du héros. Si tu as les vraies, dis OK et envoie-les-moi dans la conversation.'}]}];
+const $=i=>document.getElementById(i),A=S.flatMap(s=>s.L),st={},KEY='altered-propo-2612';
+let db=null;try{Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const done=k=>{const x=st[k];return !!(x&&(x.v||x.c))};
+const card=(x)=>'<article id="a-'+x.k+'" data-k="'+x.k+'"><h3>'+x.t+'</h3><p>'+x.d+'</p>'+
+ (x.p?'<button type="button" class="pic'+(x.two?' two':'')+'" data-z="'+x.p.join(',')+'"'+(x.long?' data-long="1"':'')+' aria-label="Voir en grand : '+x.t+'">'+x.p.map(p=>'<img loading="lazy" alt="" src="'+p+(x.two?'':'_c')+'.webp">').join('')+'</button>':'')+
+ (x.q?'<div class="ch"><span>'+x.q+'</span><div>'+x.o.map((o,i)=>'<button type="button" data-c="'+i+'" aria-pressed="false">'+o.replace('*','')+(o.endsWith('*')?'<i>mon avis</i>':'')+'</button>').join('')+'</div></div>':'')+
+ (x.only?'<button type="button" class="nt" data-n="1">Ajouter une note</button>':'<div class="v'+(x.try?' t':'')+'">'+(x.try?'<a class="b" href="'+x.try+'" target="_blank" rel="noopener">Essayer</a>':'')+'<button type="button" data-v="non" aria-pressed="false">À revoir</button><button type="button" data-v="ok" aria-pressed="false">OK</button></div>')+'<textarea class="n" id="n-'+x.k+'" data-k="'+x.k+'" aria-label="Note : '+x.t+'" placeholder="Qu’est-ce qui ne va pas, ou qu’est-ce que tu veux à la place ?"></textarea></article>';
+$('m').innerHTML=S.map(s=>'<section style="--c:'+s.c+'"><h2><span>'+s.h+'</span></h2><p class="s"><span>'+(s.s||'')+'</span></p><div class="g">'+s.L.map(card).join('')+'</div></section>').join('');
+function show(k){const a=$('a-'+k),x=st[k]||{};if(a){a.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===x.v));a.querySelectorAll('[data-c]').forEach(b=>b.setAttribute('aria-pressed',x.c!=null&&+b.dataset.c===+x.c));a.classList.toggle('open',x.v==='non'||!!x.n)}
+ const t=k==='idee'?$('idee'):$('n-'+k);if(t&&document.activeElement!==t&&t.value!==(x.n||''))t.value=x.n||''}
+function count(){const n=A.filter(x=>done(x.k)).length;$('cnt').textContent=n+' / '+A.length+(n===A.length?' : tout est vu, merci !':' vus')+(db?'':' · gardé sur cet appareil');$('pg').style.width=(100*n/A.length)+'%';$('nx').textContent=n===A.length?'Haut ↑':'Suivant ↓'}
+const TM={};function save(k,now){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}count();clearTimeout(TM[k]);TM[k]=setTimeout(async()=>{if(!db)return;const x=st[k]||{};try{await db.doc('avis/'+k).set({v:x.v||'',c:x.c==null?null:x.c,n:x.n||'',t:Date.now()});x.w=0}catch(e){$('cnt').textContent='Enregistrement raté, je réessaierai'}},now?0:700)}
+document.addEventListener('click',e=>{const b=e.target.closest('button,#z');if(!b)return;const a=b.closest('article'),k=a&&a.dataset.k;
+ if(b.dataset.z){const z=$('z');z.className=b.dataset.z.includes(',')?'two':b.dataset.long?'long':'';$('zb').innerHTML=b.dataset.z.split(',').map(p=>'<img alt="" src="'+p+'.webp">').join('');z.showModal();return}
+ if(b.id==='z'){b.close();return}
+ if(k&&b.dataset.v){const x=st[k]=Object.assign({},st[k]);x.v=x.v===b.dataset.v?'':b.dataset.v;x.w=1;show(k);save(k,1);if(x.v==='non')$('n-'+k).focus({preventScroll:true});return}
+ if(k&&b.dataset.n){a.classList.add('open');$('n-'+k).focus();return}
+ if(k&&b.dataset.c){const x=st[k]=Object.assign({},st[k]);const c=+b.dataset.c;x.c=x.c===c?null:c;x.w=1;show(k);save(k,1);return}
+ if(b.id==='nx'){const y=innerHeight*.35,L=A.filter(x=>!done(x.k)).map(x=>$('a-'+x.k)),n=L.find(q=>q.getBoundingClientRect().top>y)||L[0];if(n)n.scrollIntoView({behavior:'smooth',block:'start'});else scrollTo({top:0,behavior:'smooth'})}});
+document.addEventListener('input',e=>{const t=e.target.closest('textarea');if(!t)return;const k=t.dataset.k;st[k]=Object.assign({},st[k],{n:t.value,w:1});save(k)});
+[...A.map(x=>x.k),'idee'].forEach(show);count();
+(async()=>{const c=window.claude;if(!c||!c.use)return;try{db=await c.use('db')}catch(e){}if(!db)return;count();
+ let first=true;db.collection('avis').onSnapshot(s=>{for(const d of s.docs){const x=d.data(),k=d.id;if(!$('a-'+k)&&k!=='idee')continue;if(st[k]&&st[k].w&&!first)continue;if(st[k]&&st[k].w&&first){save(k,1);continue}st[k]={v:x.v||'',c:x.c==null?null:+x.c,n:String(x.n||'')};show(k)}if(first){first=false;const have=new Set(s.docs.map(d=>d.id));if(!(s.metadata&&s.metadata.fromCache))for(const k in st)if(st[k].w&&!have.has(k))save(k,1)}count()},()=>{})})();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+const {G,db,E,cards}=require('./scn.js');const AI=globalThis.AlteredAI;const fs=require('fs');const U=fs.readFileSync('uqall.jsonl','utf8').trim().split('\n').map(JSON.parse);const u=U.find(c=>c.r==='ALT_CORE_B_AX_10_U_3889');db[u.r]=u;
+const L=cards.filter(c=>c.f==='AX'&&c.s==='CORE'&&c.t!=='CHARACTER'&&c.t!=='SPELL'&&c.t!=='HERO');console.log(L.map(c=>c.r+' '+c.n+' '+c.t+' '+(c.xe||'').slice(0,60)).join('\n'));
+for(const l of L){const g=G().mana(0,6);const a=g.put(0,l.r,c=l.t==='LANDMARK_PERMANENT'?'lm':'exp','H');const r=g.put(0,u.r,'reserve');g.act(0,{type:'support',id:r});const ch=g.s.choices[0];console.log(l.n,'| err',g.err,'| choix',ch&&[ch.kind,ch.opt,ch.label,JSON.stringify(ch.act).slice(0,80)]);if(ch)for(let k=0;k<4&&g.s.choices.length;k++){const x=AI.next(g.s,0,db,{lv:2});const e=E.act(g.s,g.s.choices[0].p,x,db);console.log('    ordinateur',JSON.stringify(x),'→',e||'ok',g.log(2));if(e)break}}
+var c;

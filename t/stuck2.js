@@ -1,0 +1,7 @@
+// Trouver l'état exact du blocage
+const R='/home/claude/altered-bicolore';require(R+'/js/engine.js');require(R+'/js/ai.js');const E=globalThis.AlteredEngine,A=globalThis.AlteredAI,cards=require(R+'/cards.json'),st=require(R+'/starters.json');const db={};for(const c of cards)db[c.r]=c;E.prep(db);
+let seed=1103;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};Math.random=rnd;let out=0;
+for(let g=0;g<400&&out<2;g++){const a=st[0],b=st[(g%5)+1];const s=E.newGame({rnd});const D=g%2?[a,b]:[b,a];E.addPlayer(s,0,'A',D[0],db,rnd);E.addPlayer(s,1,'B',D[1],db,rnd);E.advance(s,db);let n=0;
+ while(s.winner==null&&n++<4000&&s.day<40){const h0=JSON.stringify([s.step,s.choices.length,s.log.length,s.turn]);let act=null,p=0,e=null;for(p of[0,1]){act=A.next(s,p,db);if(act)break}
+  if(!act){out++;console.log('AUCUNE ACTION',s.step,'tour',s.turn,'choix',JSON.stringify(s.choices).slice(0,500),s.log.slice(-6).map(l=>l.m).join(' / '));for(const q of[0,1])console.log('  joueur',q,JSON.stringify(A.next(s,q,db)));break}
+  e=E.act(s,p,act,db);if(e){if(act.type==='play'||act.type==='tap'||act.type==='support'){E.act(s,p,{type:'pass'},db)}else{out++;console.log('REFUS',e,JSON.stringify(act),s.step,JSON.stringify(s.choices[0]).slice(0,600),'\n   ',s.log.slice(-6).map(l=>l.m).join(' / '));const c=s.choices[0];console.log('   essais',c&&c.opts&&c.opts.map((o,i)=>{const z=JSON.parse(JSON.stringify(s));return E.act(z,c.p,{type:'choose',target:i},db)}),'main',s.players[c.p].hand.length);break}}}}

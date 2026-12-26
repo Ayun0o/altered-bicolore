@@ -1,0 +1,7 @@
+const fs=require('fs');const {C,D,R,best,sp,nk,bad}=require('./fr7.js');const T={};for(const l of fs.readFileSync('/home/claude/t/fr7.txt','utf8').split('\n')){const i=l.indexOf(' => ');if(i>0)T[l.slice(0,i).trim()]=l.slice(i+4).trim()}
+const miss=new Set();let n=0;const conv=p=>{const k=nk(p);const wrap=/^#[^#]*#$/.test(p.trim());let f=T[k]||(D[k]&&best(D[k]));if(!f){miss.add(k);return p}
+  const tail=p.replace(/#/g,'').match(/\s*(\([^()]*\))(\.?)\s*$/);if(tail){const r=T[tail[1]]||(R[tail[1]]&&best(R[tail[1]]));if(r)f=tail[2]?f.replace(/\.$/,'')+' '+r+'.':f+' '+r;else miss.add(tail[1])}return wrap?'#'+f+'#':f};
+const B=new Set(bad.map(c=>c.r));for(const c of C){if(!B.has(c.r))continue;if(c.xe&&(!c.x||c.x===c.xe)){c.x=sp(c.xe).map(conv).join('  ');n++}if(c.ee&&(!c.e||c.e===c.ee))c.e=sp(c.ee).map(conv).join('  ')}
+{const m=C.find(c=>c.r==='ALT_DUSTER_B_OR_85_C');if(!/Midi/.test(m.x))m.x='(Vous pouvez conserver jusqu\'à trois cartes dans vos Repères pendant la Nuit.)  À Midi — S\'il y a au moins trois cartes dans vos Repères, vous pouvez en sacrifier une. Si vous le faites, jouez gratuitement un Permanent de Repère dont le Coût de Main est au plus {2} de plus que celui de la carte sacrifiée.'}
+console.log('cartes traduites',n,'manquants',miss.size,[...miss].slice(0,30));
+if(process.argv[2]==='ecrire'){fs.writeFileSync('/home/claude/altered-bicolore/cards.json',JSON.stringify(C));console.log('écrit')}else for(const c of C.filter(c=>B.has(c.r)).filter((c,i)=>i%23===0))console.log(c.r,c.n,'\n  EN',c.xe,'\n  FR',c.x,c.e?'\n  R '+c.ee+'\n  R '+c.e:'')

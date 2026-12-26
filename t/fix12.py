@@ -1,0 +1,13 @@
+import sys; sys.path.insert(0,'/home/claude/t')
+from ed2 import F,E
+p=F(E+'l_act.js'); p.r("push({ p, self, act: a.act, ctx:","push({ p, self, act: a.act, acts: a.acts, ctx:"); p.save()
+p=F(E+'patch_adv.py'); p.r("runActs(s, x.p, x.self, [x.act], Object.assign({}, x.ctx))","runActs(s, x.p, x.self, x.acts || [x.act], Object.assign({}, x.ctx))"); p.save()
+p=F(E+'i_trig.js')
+p.r("    [/^when you pass( first| after your opponents?)?$/, ['pass'],","    [/^when any player passes$/, ['pass'], () => true], [/^when i leave the expedition zone, if i was \\[\\[boosted\\]\\]$/, ['leave'], (s, e, id) => id === e.id && (e.b || 0) > 0],\n    [/^when you pass( first| after your opponents?)?$/, ['pass'],")
+p.r("[/^when a card joins the discard pile$/, ['disc'],","[/^when a card (?:joins|goes to) the discard pile$/, ['disc'],")
+p.save()
+p=F(E+'b_abil.js')
+p.r("    [new RegExp('^(?:i am|i\\'m) \\\\[(' + KWS + ')(?: (\\\\d+))?\\\\]$'), m => ({ k: 'kw', w: m[1], n: +(m[2] || 1), me: 1 })],","    [new RegExp('^(?:i am|i\\'m) \\\\[(' + KWS + ')(?: (\\\\d+))?\\\\]$'), m => ({ k: 'kw', w: m[1], n: +(m[2] || 1), me: 1 })],\n    [new RegExp('^(?:i am|i\\'m) \\\\[(' + KWS + ')(?: (\\\\d+))?\\\\] and \\\\[(' + KWS + ')(?: (\\\\d+))?\\\\]$'), m => [{ k: 'kw', w: m[1], n: +(m[2] || 1), me: 1 }, { k: 'kw', w: m[3], n: +(m[4] || 1), me: 1 }]],")
+p.r("{ const d = f(m); if (d) return [d]; }","{ const d = f(m); if (d) return [].concat(d); }")
+p.r("    [/^your (characters|companions) have ?: ?\"\\s*\\{r\\} (.+?)\\.?\"?$/, m => parseBody(m[2]) ? { k: 'give', tr: 'r', b: m[2], sub: m[1] === 'companions' ? 'companion' : null } : null],","    [/^your (other )?(characters|companions) have ?: ?\"\\s*\\{r\\} (.+?)\\.?\"?$/, m => parseBody(m[3]) ? { k: 'give', tr: 'r', b: m[3], sub: m[2] === 'companions' ? 'companion' : null } : null],")
+p.save()

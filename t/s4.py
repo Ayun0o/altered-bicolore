@@ -1,0 +1,16 @@
+from h import *
+for kind in ['pc','ph']:
+    b=B(kind); hook(b.ctx)
+    pg=b.page('play.html'); pg.evaluate("localStorage.removeItem('alt-bi-rogue');AltRogue.screen()"); pg.wait_for_timeout(900)
+    pg.screenshot(path=f'out/a0_{kind}.png')
+    pg.evaluate("(()=>{const M=AltRogue._meta.load();M.earned=60;M.alloc={pre:3,rare:1,rr:2,srare:1};M.useTal=true;AltRogue._meta.save(M);AltRogue.screen()})()"); pg.wait_for_timeout(400)
+    pg.evaluate("(()=>{const b=document.querySelector('[data-rg=tal]');if(b)b.click()})()"); pg.wait_for_timeout(700)
+    pg.screenshot(path=f'out/a1_{kind}.png',full_page=True)
+    start_run(pg,'LY',2)
+    pg.evaluate("(()=>{const r=JSON.parse(localStorage.getItem('alt-bi-rogue'));r.reward={step:'draft',fi:1,won:true,picks:1,cards:AltRogue._draftOffer(r,1,false)};localStorage.setItem('alt-bi-rogue',JSON.stringify(r));AltRogue.screen()})()"); pg.wait_for_timeout(1500)
+    pg.screenshot(path=f'out/a2_{kind}.png')
+    pg.evaluate("(()=>{const r=JSON.parse(localStorage.getItem('alt-bi-rogue'));r.reward={step:'boon',ups:AltRogue._upOffer(r),upsLeft:1};localStorage.setItem('alt-bi-rogue',JSON.stringify(r));AltRogue.screen()})()"); pg.wait_for_timeout(1500)
+    pg.screenshot(path=f'out/a3_{kind}.png')
+    pg.evaluate("(()=>{const r=JSON.parse(localStorage.getItem('alt-bi-rogue'));r.reward=null;r.org=true;localStorage.setItem('alt-bi-rogue',JSON.stringify(r));AltRogue.screen()})()"); pg.wait_for_timeout(1500)
+    pg.screenshot(path=f'out/a4_{kind}.png')
+    print(kind,b.errs[:10]); b.close()

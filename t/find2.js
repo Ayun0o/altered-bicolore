@@ -1,0 +1,2 @@
+const cards=require('/home/claude/altered-bicolore/cards.json').filter(c=>c.y!=='U');
+for(const q of process.argv.slice(2)){const re=new RegExp(q,'i');const c=cards.find(c=>re.test(((c.xe||'')+' ◆ '+(c.ee||'')).replace(/#/g,'')));console.log('== '+q+'\n   '+(c?c.r.replace('ALT_','')+' | '+c.n+' | '+c.t+' '+c.c+'/'+c.rc+' '+(c.p||[]).join('.')+' '+(c.ste||[]).join(',')+' | '+((c.xe||'')+(c.ee?' ◆ '+c.ee:'')).replace(/#/g,'').slice(0,420):'—'))}

@@ -1,0 +1,13 @@
+// Duel de deux ordinateurs : node duel.js <st|rnd|SET> <n> <graine> ; A = avec les capacités rapides, B = sans. Chacun commence une fois sur deux, mêmes decks échangés
+require('/home/claude/t/aiq/js/engine.js');require('/home/claude/t/aiq/js/ai.js');
+const E=globalThis.AlteredEngine,AI=globalThis.AlteredAI,cards=require('/home/claude/altered-bicolore/cards.json'),st=require('/home/claude/altered-bicolore/starters.json');const db={};for(const c of cards)db[c.r]=c;E.prep(db);
+const mode=process.argv[2]||'st',N=+(process.argv[3]||60);let seed=+(process.argv[4]||1);const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};Math.random=rnd;
+const F=['AX','BR','LY','MU','OR','YZ'],pick=a=>a[Math.floor(rnd()*a.length)];const H={};for(const f of F)H[f]=cards.filter(c=>c.t==='HERO'&&c.f===f);
+function deck(f,g){const h=pick(H[f]);let pool=cards.filter(c=>c.t!=='HERO'&&(c.f===f||c.f===g)&&(mode==='rnd'||c.s===mode));if(pool.length<14)pool=cards.filter(c=>c.t!=='HERO'&&c.f===f);const d={};let n=0;const chars=pool.filter(c=>c.t==='CHARACTER');while(n<39){const c=n<24?pick(chars):pick(pool);const k=Math.min(3-(d[c.r]||0),39-n,1+Math.floor(rnd()*2));if(k>0){d[c.r]=(d[c.r]||0)+k;n+=k}}return{hero:h.r,cards:d}}
+let W=[0,0],nul=0,Q={tap:0,support:0},exc={},days=0;const T=[];
+for(let g=0;g<N;g++){const a=mode==='st'?st[g%6]:deck(F[g%6],pick(F)),b=mode==='st'?st[(g+1+Math.floor(g/6)%5)%6]:deck(pick(F),pick(F));const s0=seed;
+ for(const sw of[0,1]){seed=s0+77;const D=sw?[b,a]:[a,b];const q=sw?1:0; // q = place du joueur AVEC capacités ; mêmes decks, places échangées
+  const s=E.newGame({rnd});E.addPlayer(s,0,'A',{hero:a.hero,cards:a.cards},db,rnd);E.addPlayer(s,1,'B',{hero:b.hero,cards:b.cards},db,rnd);E.advance(s,db);let n=0;
+  while(s.winner==null&&n++<4000&&s.day<40){let did=false;for(const p of[0,1]){let act;const t0=process.hrtime.bigint();try{act=AI.next(s,p,db,{quick:p===q})}catch(e){exc[e.message]=(exc[e.message]||0)+1;act={type:'pass'}}if(p===q)T.push(Number(process.hrtime.bigint()-t0)/1e6);if(act){if(Q[act.type]!=null)Q[act.type]++;let e;try{e=E.act(s,p,act,db)}catch(x){exc[x.message]=(exc[x.message]||0)+1;e='x'}if(e){if(act.type==='choose')s.choices.shift();else E.act(s,p,{type:'pass'},db)}did=true;break}}if(!did)break}
+  days+=s.day;if(s.winner==null||s.winner<0||s.winner>1)nul++;else W[s.winner===q?0:1]++}}
+T.sort((x,y)=>x-y);console.log(mode,'parties',2*N,'| AVEC',W[0],'SANS',W[1],'autre',nul,'→',(100*W[0]/(W[0]+W[1])).toFixed(1)+' %','| capacités',JSON.stringify(Q),'soit',((Q.tap+Q.support)/(2*N)).toFixed(1),'par partie | jours',(days/2/N).toFixed(1),'| ms p99',T[Math.floor(T.length*.99)].toFixed(0),'max',T[T.length-1].toFixed(0),JSON.stringify(exc))

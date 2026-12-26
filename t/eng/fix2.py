@@ -1,0 +1,12 @@
+import sys; sys.path.insert(0,'/home/claude/t'); from ed2 import *
+f=F(E+'m_wrap.js')
+f.r("    if (NEWB.test(b)) { const r = chain(b); if (r) return r; }","    if ((NEWB.test(b) || /[a-z\\]}\\d]\\. /.test(b)) && !/^(?:if i'm \\[\\[boosted\\]\\], )?(?:roll a die\\. on an? \\d|reveal the top card of your deck\\. if it's an? [^.]+, (?:draw it|put it in reserve))/.test(b)) { const r = chain(b); if (r) return r; }")
+f.save()
+f=F(E+'e_parse.js')
+f.r("they|that character|that card|each of its characters|it also|","they|that character|that card|it also|")
+f.r("\\b(?:the|die's) result\\b|\\{x\\}|^when you roll/.test(q)","\\b(?:the|die's)(?: final)? result\\b|\\{x\\}|^when you roll/.test(q)")
+f.r("      const V = prev && prev.k === 'revTop' ? prev : null;","      // « Ciblez un personnage, puis… » : la suite dépend de cette cible\n      if (last && last.k === 'choose' && last.act && last.act.k === 'noop' && !(last.act.then || []).length && !last.opt && /^roll a die/.test(q)) { const y = sentence(q); if (y) { attach(last, y); continue; } }\n      const V = prev && prev.k === 'revTop' ? prev : null;")
+f.save()
+b=F(E+'build.py')
+b.r("pbody=rep(pbody,\"  function parseBody(body) {\"","clauses=rep(clauses,\"return { k: 'choose', kind: m[2] ? 'ownchar' : 'char', act: { k: 'unflag', f: m[3] }\",\"return { k: 'choose', kind: m[2] ? 'ownchar' : 'char', notSelf: !!m[1], act: { k: 'unflag', f: m[3] }\")\npbody=rep(pbody,\"  function parseBody(body) {\"")
+b.save()

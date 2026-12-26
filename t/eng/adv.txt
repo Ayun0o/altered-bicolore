@@ -1,0 +1,53 @@
+  // Fait avancer la partie jusqu'à la prochaine décision des joueurs
+  function advance(s, db) {
+    for (let guard = 0; guard < 40; guard++) {
+      if (s.winner !== null) return;
+      if (s.choices && s.choices.length) return;
+      if (s.players.length < 2 || !s.players[0] || !s.players[1]) return;
+      switch (s.step) {
+        case 'SETUP_MANA': if (s.ready[0] && s.ready[1]) { s.ready = [false, false]; s.phase = 'NOON'; s.step = 'NOON'; log(s, 'Jour 1 — la première matinée est sautée.'); continue; } return;
+        case 'MORNING': {
+          s.first = 1 - s.first;
+          for (const P of s.players) { P.mana = P.mana.filter(m => { if (m.tmp) { delete s.cards[m.id]; return false; } return true; }); P.mana.forEach(m => m.ex = false); [P.hero, ...P.lm, ...P.exp.H, ...P.exp.C, ...P.reserve].forEach(id => { if (id && s.cards[id]) s.cards[id].ex = false; }); }
+          for (let p = 0; p < 2; p++) { draw(s, p); draw(s, p); }
+          log(s, 'Jour ' + s.day + ' — Matin : ' + s.players[s.first].name + ' devient premier joueur, tout se redresse, chacun pioche 2 cartes.');
+          s.step = 'EXPAND'; s.ready = [false, false]; step(s, 'morning'); continue;
+        }
+        case 'EXPAND': if (s.ready[0] && s.ready[1]) { s.ready = [false, false]; s.phase = 'NOON'; s.step = 'NOON'; continue; } return;
+        case 'NOON':
+          s.phase = 'NOON';
+          if (s.noonDay !== s.day) { s.noonDay = s.day; s.noonManual = noonAuto(s, db); if (s.choices.length) return; }
+          if (s.noonManual && !(s.ready[0] && s.ready[1])) { if (!s.pending) { s.pending = 'noon'; if (Array.isArray(s.noonManual)) s.ready = [!s.noonManual[0], !s.noonManual[1]]; log(s, 'Midi : appliquez les effets « À Midi », puis validez.'); } return; }
+          s.pending = null; s.ready = [false, false]; s.phase = 'AFTERNOON'; s.step = 'AFTERNOON'; s.turn = s.first; s.passed = [false, false]; s.played = 0;
+          log(s, 'Après-midi : ' + s.players[s.first].name + ' commence.'); continue;
+        case 'AFTERNOON':
+          if (s.passed[0] && s.passed[1]) { s.phase = 'DUSK'; s.step = 'DUSK'; continue; }
+          if (s.passed[s.turn]) s.turn = 1 - s.turn;
+          return;
+        case 'DUSK':
+          if (s.duskDay !== s.day) { s.duskDay = s.day; s.duskManual = noonAuto(s, db, 'dusk'); if (s.choices.length) return; }
+          if (s.duskManual && !(s.ready[0] && s.ready[1])) { if (s.pending !== 'dusk') { s.pending = 'dusk'; if (Array.isArray(s.duskManual)) s.ready = [!s.duskManual[0], !s.duskManual[1]]; log(s, 'Crépuscule : appliquez les effets « Au Crépuscule », puis validez.'); } return; }
+          s.pending = null; s.ready = [false, false];
+          for (const X of s.players) { X.disc = []; X.nb = []; X.nf = []; X.noFleet = false; X.nextR = false; }
+          // Victoire vérifiée dès la fin du Crépuscule : pas de Nuit ni de défausse de réserve si la partie est gagnée
+          progress(s, db); if (s.winner === null) checkVictory(s); if (s.winner !== null) return; s.phase = 'NIGHT'; s.step = 'NIGHT'; continue;
+        case 'NIGHT':
+          if (s.nightDay !== s.day) { s.nightDay = s.day; s.nightManual = noonAuto(s, db, 'night'); if (s.choices.length) return; }
+          if (s.nightManual && !(s.ready[0] && s.ready[1]) && s.pending !== 'night-done') { if (s.pending !== 'night') { s.pending = 'night'; if (Array.isArray(s.nightManual)) s.ready = [!s.nightManual[0], !s.nightManual[1]]; log(s, 'Nuit : appliquez les effets « À la Nuit », puis validez.'); } return; }
+          s.pending = null; s.ready = [false, false];
+          rest(s, db); step(s, 'night');
+          if (s.afterRest && s.afterRest.length) { const L = s.afterRest; s.afterRest = []; L.forEach(x => doAction(s, x.p, x.self, x.act, db)); }
+          s.step = 'CLEANUP'; if (s.choices.length) return; continue;
+        case 'CLEANUP': {
+          const need = s.players.map(P => P.reserve.length > P.rl || P.lm.length > P.ll);
+          for (let p = 0; p < 2; p++) if (!need[p]) s.ready[p] = true;
+          if (!(s.ready[0] && s.ready[1])) return;
+          s.ready = [false, false];
+          checkVictory(s); if (s.winner !== null) return;
+          s.day++; s.phase = 'MORNING'; s.step = 'MORNING'; continue;
+        }
+        default: return;
+      }
+    }
+  }
+

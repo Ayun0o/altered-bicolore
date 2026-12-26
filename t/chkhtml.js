@@ -1,0 +1,3 @@
+// Vérifie la syntaxe de tous les scripts écrits dans les pages
+const fs=require('fs'),vm=require('vm');let bad=0;for(const p of ['index.html','play.html']){const t=fs.readFileSync('/home/claude/altered-bicolore/'+p,'utf8');let n=0;for(const m of t.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*json)[^>]*>([\s\S]*?)<\/script>/g)){n++;try{new vm.Script(m[1],{filename:p+'#'+n})}catch(e){bad++;console.log(p,'script',n,e.message)}}console.log(p,n,'scripts')}
+for(const f of fs.readdirSync('/home/claude/altered-bicolore/js'))try{new vm.Script(fs.readFileSync('/home/claude/altered-bicolore/js/'+f,'utf8'),{filename:f})}catch(e){bad++;console.log(f,e.message)}process.exit(bad?1:0)

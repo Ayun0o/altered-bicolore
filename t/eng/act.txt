@@ -1,0 +1,164 @@
+  // Actions des joueurs. Renvoie un message d'erreur (texte) ou null.
+  function act(s, p, a, db) {
+    const P = s.players[p]; if (!P) return 'Joueur inconnu';
+    const c = a.id ? s.cards[a.id] : null;
+    if (!s.choices) s.choices = [];
+    if (s.choices.length && ['play', 'pass', 'ready', 'toManaMany', 'toMana', 'cleanup'].includes(a.type)) return 'Termine d’abord le choix en cours (' + s.choices[0].label + ').';
+    const name = id => { const c = s.cards[id]; return c && c.tok ? c.tok.n : ((db[c && c.ref] || {}).n || '?'); };
+    switch (a.type) {
+      case 'ready': {
+        if (s.step === 'SETUP_MANA') { if (P.mana.length < 3) return 'Choisis 3 cartes à mettre en mana.'; }
+        s.ready[p] = true; break;
+      }
+      case 'toMana': {
+        if (!c || c.owner !== p) return 'Carte invalide';
+        const w = where(s, a.id); if (!w || w.z !== 'hand') return 'La carte doit être en main.';
+        if (s.step === 'SETUP_MANA') { if (P.mana.length >= 3) return 'Tu as déjà 3 mana.'; }
+        else if (s.step === 'EXPAND') { if (s.ready[p]) return 'Tu as déjà fait ton choix ce matin.'; s.ready[p] = true; }
+        else if (!a.free) return 'Pas maintenant (seulement au matin).';
+        moveTo(s, a.id, 'mana'); log(s, P.name + ' met une carte en mana.'); break;
+      }
+      case 'choose': {
+        const ch = s.choices[0]; if (!ch) return 'Aucun choix en cours.';
+        if (ch.p !== p) return 'C’est à l’adversaire de choisir.';
+        if ((a.target === null || a.target === undefined) && !ch.opt && ch.kind !== 'exp' && hasTargets(s, ch, db)) return 'Ce choix est obligatoire.';
+        if (ch.grp && a.target && ((s.picked || {})[ch.grp] || []).includes(a.target)) return 'Cette cible a déjà été choisie : prends-en une autre.';
+        const err = applyChoice(s, ch, a.target, db); if (err) return err;
+        if (ch.grp && a.target) (s.picked[ch.grp] = s.picked[ch.grp] || []).push(a.target);
+        s.choices.shift(); break;
+      }
+      case 'support': {
+        if (!c || c.owner !== p || !P.reserve.includes(a.id)) return 'La carte doit être dans ta réserve.';
+        const sd = db[c.ref] || {}; const cl = clauses({ xe: (sd.ee || '') + '  ' + (sd.xe || '') }).find(x => /^\{d\}\s*:/i.test(x)); if (!cl) return 'Pas de capacité « défaussez-moi » sur cette carte.';
+        const acts = parseBody(cl.replace(/^\{d\}\s*:\s*/i, ''));
+        moveTo(s, a.id, 'discard'); log(s, P.name + ' défausse ' + name(a.id) + ' de sa réserve pour utiliser sa capacité.');
+        if (acts) acts.forEach(x => doAction(s, p, a.id, x, db)); else log(s, '⚠ Effet à appliquer à la main.');
+        break;
+      }
+      case 'toManaMany': {
+        const ids = Array.isArray(a.ids) ? a.ids.filter((id, i, arr) => arr.indexOf(id) === i) : [];
+        if (!ids.every(id => s.cards[id] && s.cards[id].owner === p && P.hand.includes(id))) return 'Choisis des cartes de ta main.';
+        if (s.step === 'SETUP_MANA') { if (ids.length !== 3 - P.mana.length) return 'Choisis exactement ' + (3 - P.mana.length) + ' carte(s).'; }
+        else if (s.step === 'EXPAND') { if (s.ready[p]) return 'Tu as déjà fait ton choix ce matin.'; if (ids.length > 1) return 'Une seule carte au matin.'; }
+        else return 'Pas maintenant.';
+        for (const id of ids) moveTo(s, id, 'mana');
+        if (ids.length) log(s, P.name + ' met ' + ids.length + ' carte(s) en mana.');
+        s.ready[p] = true; break;
+      }
+      case 'play': {
+        if (s.step !== 'AFTERNOON') return 'On ne joue des cartes que l’après-midi.';
+        if (s.turn !== p) return 'Ce n’est pas ton tour.';
+        if (!c || c.owner !== p) return 'Carte invalide';
+        if (s.inRush === p) s.inRush = null;
+        const w = where(s, a.id); if (!w || (w.z !== 'hand' && w.z !== 'reserve')) return 'Joue depuis ta main ou ta réserve.';
+        const d = db[c.ref]; if (!d) return 'Carte inconnue';
+        const fromRes = w.z === 'reserve';
+        if (fromRes && c.ex) return 'Cette carte est épuisée en réserve.';
+        const tmatch = t => t === 'card' || (t === 'character' && d.t === 'CHARACTER') || (t === 'spell' && d.t === 'SPELL') || (t === 'permanent' && /PERMANENT/.test(d.t));
+        const di = (P.disc || []).findIndex(x => tmatch(x.t));
+        const base = Math.max(0, num(fromRes ? d.rc : d.c) - selfDiscount(s, p, a.id, db, a.e === 'C' ? 'C' : 'H'));
+        const cost = Number.isFinite(a.cost) ? Math.max(0, a.cost) : (di >= 0 ? Math.max(Math.min(base, P.disc[di].min || 0), base - P.disc[di].n) : base);
+        const usedDisc = !Number.isFinite(a.cost) && di >= 0;
+        if (readyMana(P) < cost) return 'Pas assez de mana (' + readyMana(P) + ' / ' + cost + ').';
+        payMana(P, cost);
+        if (usedDisc) P.disc.splice(di, 1);
+        const k = kw(d);
+        if (d.t === 'CHARACTER' || d.t === 'EXPEDITION_PERMANENT') { moveTo(s, a.id, 'exp', a.e); c.fleeting = fromRes || k.fleeting; }
+        else if (d.t === 'LANDMARK_PERMANENT' || d.t === 'PERMANENT') moveTo(s, a.id, 'lm');
+        else if (d.t === 'SPELL') { const nf = P.noFleet; P.noFleet = false; if ((fromRes || k.fleeting) && !nf) moveTo(s, a.id, 'discard'); else { moveTo(s, a.id, 'reserve'); if (k.cooldown) c.ex = true; } }
+        log(s, P.name + ' joue ' + name(a.id) + (fromRes ? ' depuis la réserve' : '') + ' (' + cost + ' mana)' + (d.t === 'CHARACTER' || d.t === 'EXPEDITION_PERMANENT' ? ' dans l’expédition ' + (a.e === 'C' ? 'Compagnon' : 'Héros') : '') + '.');
+        { const hx = ((db[(s.cards[P.hero] || {}).ref] || {}).xe || '').toLowerCase();
+          if (d.t === 'CHARACTER' && /the first character you play each afternoon gains 1 boost/.test(hx) && s.step === 'AFTERNOON' && P.firstCharDay !== s.day) { P.firstCharDay = s.day; c.boost += 1; log(s, '→ héros : premier personnage de l’après-midi, ' + cname(s, a.id, db) + ' gagne 1 boost.'); }
+          if (d.t === 'SPELL' && /spells you play with hand cost \{1\} or less have \[\[fleeting\]\]/.test(hx) && num(d.c) <= 1) c.fleeting = true; }
+        if (d.t === 'CHARACTER') { const fi = (P.nf || []).findIndex(x => x.max == null || num(d.c) <= x.max); if (fi >= 0) { c[P.nf[fi].f] = true; P.nf.splice(fi, 1); } }
+        if (d.t === 'CHARACTER') { const bi = (P.nb || []).findIndex(x => x.t === 'character' || x.t === 'card'); if (bi >= 0) { c.boost += P.nb[bi].n; log(s, '→ ' + name(a.id) + ' gagne ' + P.nb[bi].n + ' boost(s).'); P.nb.splice(bi, 1); } }
+        if (d.t === 'CHARACTER') { ev(s, { k: 'join', p, id: a.id, e: a.e === 'C' ? 'C' : 'H' }); ev(s, { k: 'char', p, id: a.id }); }
+        if (/PERMANENT/.test(d.t)) ev(s, { k: 'perm', p, id: a.id });
+        if (d.t === 'SPELL') ev(s, { k: 'spell', p, id: a.id });
+        s.played = (s.played || 0) + 1; step(s, 'play', { id: a.id });
+        const fx = onPlay(s, p, a.id, fromRes, db);
+        if (fx.manual) log(s, '⚠ ' + name(a.id) + ' : une partie de l’effet est à appliquer à la main.');
+        s.lastPlayed = { id: a.id, by: p };
+        if (s.inRush === p) s.turn = p; else if (!s.passed[1 - p]) s.turn = 1 - p;
+        break;
+      }
+      case 'skipRush': { if (s.inRush !== p) return 'Rien à ignorer.'; s.inRush = null; if (!s.passed[1 - p]) s.turn = 1 - p; log(s, P.name + ' ne joue rien de plus.'); break; }
+      case 'pass': {
+        if (s.step !== 'AFTERNOON' || s.turn !== p) return 'Ce n’est pas ton tour.';
+        ev(s, { k: 'pass', p, first: !s.passed[1 - p] }); s.passed[p] = true; log(s, P.name + ' passe.'); s.turn = 1 - p; break;
+      }
+      case 'cleanup': {
+        if (s.step !== 'CLEANUP') return 'Pas maintenant';
+        const keepR = (a.keepR || []).filter(id => P.reserve.includes(id)).slice(0, P.rl);
+        const keepL = (a.keepL || []).filter(id => P.lm.includes(id)).slice(0, P.ll);
+        const out = [];
+        if (P.reserve.length > P.rl) for (const id of P.reserve.slice()) if (!keepR.includes(id)) { out.push(name(id)); moveTo(s, id, 'discard'); }
+        if (P.lm.length > P.ll) for (const id of P.lm.slice()) if (!keepL.includes(id)) { out.push(name(id)); moveTo(s, id, 'discard'); }
+        s.ready[p] = true; if (out.length) log(s, P.name + ' défausse ' + out.join(', ') + ' (fin de journée).'); break;
+      }
+      // Outils manuels pour appliquer les effets des cartes
+      case 'move': {
+        if (!c) return 'Carte invalide';
+        const w = where(s, a.id); if (!w || w.z === 'hero') return 'Impossible';
+        if (w.z === 'hand' && c.owner !== p) return 'Main adverse cachée';
+        if (a.to === 'mana' && c.owner !== p) return 'Impossible';
+        const nm = (w.z === 'deck' || (w.z === 'hand' && c.owner !== p)) ? 'une carte' : name(a.id);
+        moveTo(s, a.id, a.to, a.e, a.top);
+        if (a.to === 'exp' && a.fl) c.fleeting = true;
+        log(s, P.name + ' déplace ' + nm + ' vers ' + zl(a.to, a.e) + (c.owner !== p ? ' (carte adverse)' : '') + '.'); break;
+      }
+      case 'boost': if (!c) return 'Carte invalide'; c.boost = Math.max(0, c.boost + (a.n || 1)); log(s, P.name + ' : ' + name(a.id) + ' ' + (a.n > 0 ? '+' : '') + a.n + ' boost (' + c.boost + ').'); break;
+      case 'flag': if (!c || !['fleeting', 'anchored', 'asleep', 'ex'].includes(a.f)) return 'Invalide'; c[a.f] = !c[a.f]; log(s, P.name + ' : ' + name(a.id) + ' ' + fl(a.f) + (c[a.f] ? ' activé' : ' retiré') + '.'); break;
+      case 'manaEx': { const m = P.mana[a.i]; if (!m) return 'Invalide'; m.ex = !m.ex; break; }
+      case 'heroT': {
+        if (s.inRush === p) return 'Ruée en cours : joue ta carte d’abord (pas d’action rapide).';
+        const hid = a.id && s.cards[a.id] && s.cards[a.id].owner === p ? a.id : P.hero, hc = s.cards[hid], hd = hc && db[hc.ref]; if (!hd) return 'Pas de carte.';
+        const isF = hid !== P.hero; if (isF && !hc.completed) return 'Cette Prouesse n’est pas encore accomplie.';
+        if (hc.ex) return 'Ton héros est déjà épuisé.';
+        const mm = ((isF ? (hd.ee || '').replace(/^\[\[Completed\]\]\s*,\s*/i, '') : hd.xe) || '').match(/\{T\}\s*(?:,\s*([^:]+?))?\s*:\s*([^]*?)(?:\s{2,}|$)/i); if (!mm) return 'Ce héros n’a pas de capacité {T}.';
+        let body = mm[2].replace(/\s*\([^)]*\)/g, '');
+        if (/you can only activate this if you are (the )?first player/i.test(body) && s.first !== p) return 'Seulement si tu es premier joueur.';
+        body = body.replace(/\s*you can only activate this if you are (the )?first player\.?/i, '').replace(/\s*this costs \{\d+\} more[^.]*\.?/i, '').trim();
+        const cm = mm[1] && mm[1].trim().match(/^\{(\d+)\}$/); const cost = !mm[1] ? [] : cm ? [{ k: 'payMana', n: +cm[1] }] : parseBody(mm[1]), acts = parseBody(body);
+        hc.ex = true; log(s, P.name + ' active son héros ' + cname(s, hid, db) + '.');
+        if (!acts || cost === null) { log(s, '⚠ effet du héros à appliquer à la main.'); break; }
+        cost.concat(acts).forEach(x => doAction(s, p, hid, x, db, {})); break;
+      }
+      // Outils mana : +1 redresse un mana épuisé (sinon mana en plus jusqu'au prochain Matin) ; −1 épuise un mana disponible. Le nombre d'orbes ne change pas.
+      case 'manaAdd': { const m = P.mana.find(x => x.ex); if (m) { m.ex = false; log(s, P.name + ' redresse un mana (outil).'); break; } const id = 'mana' + (s.nid++); s.cards[id] = { id, ref: '__mana', owner: p, boost: 0, ex: false }; P.mana.push({ id, ex: false, tmp: true }); log(s, P.name + ' gagne un mana jusqu’à la fin du jour (outil).'); break; }
+      case 'manaDel': { const L = P.mana.filter(x => !x.ex), m = L.find(x => x.tmp) || L[L.length - 1]; if (!m) return 'Aucun mana disponible à épuiser.'; if (m.tmp) { P.mana.splice(P.mana.indexOf(m), 1); delete s.cards[m.id]; } else m.ex = true; log(s, P.name + ' épuise un mana (outil).'); break; }
+      case 'draw': { const n = Math.max(1, Math.min(10, a.n || 1)); for (let i = 0; i < n; i++) draw(s, p); log(s, P.name + ' pioche ' + n + ' carte(s).'); break; }
+      case 'resupply': { if (!P.deck.length && P.discard.length) { P.deck = P.discard.splice(0); shuffle(P.deck, Math.random); } const id = P.deck.shift(); if (id) { P.reserve.push(id); log(s, P.name + ' se ravitaille : ' + name(id) + ' va en réserve.'); } break; }
+      case 'shuffle': shuffle(P.deck, Math.random); log(s, P.name + ' mélange son deck.'); break;
+      case 'pos': { const t = s.players[a.p ?? p]; const e = a.e === 'C' ? 'C' : 'H'; const dir = (e === 'H' ? 1 : -1) * (a.n || 1); t.pos[e] = Math.max(0, Math.min(LAST, t.pos[e] + dir)); const r = s.adv[t.pos[e]]; if (!r.up) s.adv.forEach(x => { if (x.card === r.card) x.up = true; }); log(s, P.name + ' déplace l’expédition ' + (e === 'H' ? 'Héros' : 'Compagnon') + ' de ' + t.name + ' (' + (a.n > 0 ? 'avance' : 'recule') + ').'); break; }
+      case 'token': {
+        const id = 't' + (s.nid++);
+        s.cards[id] = { id, ref: '__token', owner: p, boost: 0, ex: false, fleeting: false, anchored: false, asleep: false, tok: { n: String(a.n || 'Jeton').slice(0, 40), p: [a.f | 0, a.m | 0, a.w | 0] } };
+        P.exp[a.e === 'C' ? 'C' : 'H'].push(id); log(s, P.name + ' crée un jeton ' + s.cards[id].tok.n + '.'); break;
+      }
+      case 'note': log(s, P.name + ' : ' + String(a.m || '').slice(0, 200)); break;
+      default: return 'Action inconnue';
+    }
+    processEvents(s, db);
+    advance(s, db);
+    processEvents(s, db);
+    return null;
+  }
+  const zl = (z, e) => ({ hand: 'la main', reserve: 'la réserve', discard: 'la défausse', lm: 'les repères', mana: 'le mana', deck: 'le deck', exp: 'l’expédition ' + (e === 'C' ? 'Compagnon' : 'Héros') })[z] || z;
+  const fl = f => ({ fleeting: 'fugace', anchored: 'ancré', asleep: 'endormi', ex: 'épuisé' })[f];
+
+  // Vue d'un joueur : on cache la main et le deck de l'adversaire
+  function view(s, p) {
+    const v = JSON.parse(JSON.stringify(s));
+    v.me = p;
+    const O = v.players[1 - p];
+    if (O) {
+      O.handCount = O.hand.length; O.deckCount = O.deck.length;
+      for (const id of O.hand.concat(O.deck)) delete v.cards[id];
+      O.hand = []; O.deck = [];
+      O.mana = O.mana.map(m => ({ ex: m.ex }));
+    }
+    const M = v.players[p]; if (M) { M.deckCount = M.deck.length; for (const id of M.deck) delete v.cards[id]; M.deck = []; }
+    return v;
+  }
+

@@ -1,0 +1,5 @@
+// Lecture des cartes : ancienne version du moteur contre la nouvelle. node cmpver.js <ancien.js> [n]
+const fs=require('fs');const load=f=>{delete globalThis.AlteredEngine;let t=fs.readFileSync(f,'utf8');if(!/const reading =/.test(t)){const k=fs.readFileSync('/home/claude/altered-bicolore/js/engine.js','utf8').match(/\n  const reading = .*\n/)[0];t=t.replace(/\n  const api = \{/,k+'  const api = { reading,')}(0,eval)(t);const E=globalThis.AlteredEngine;return E};
+const cards=JSON.parse(fs.readFileSync('/home/claude/altered-bicolore/cards.json','utf8'));const A=load(process.argv[2]),B=load('/home/claude/altered-bicolore/js/engine.js');const db={};for(const c of cards)db[c.r]=c;A.prep(db);B.prep(db);let n=0;const S={};
+for(const c of cards){const a=JSON.stringify(A.reading(c)),b=JSON.stringify(B.reading(c));if(a!==b){n++;const k=c.n+' '+c.y;if(!S[k])S[k]=[c.xe+' | '+c.ee,a,b]}}
+console.log('cartes lues autrement',n);for(const [k,v] of Object.entries(S).slice(0,+(process.argv[3]||20))){let i=0;while(v[1][i]===v[2][i])i++;console.log(k,'\n  ',v[0].slice(0,300),'\n   avant …'+v[1].slice(Math.max(0,i-60),i+200)+'\n   après …'+v[2].slice(Math.max(0,i-60),i+200))}

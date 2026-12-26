@@ -1,0 +1,5 @@
+// Regarder une partie entre deux decks de départ : node watch.js <A> <B> <graine>
+const {E,db}=require('./scn.js');const AI=globalThis.AlteredAI,st=require('/home/claude/altered-bicolore/starters.json');let seed=+(process.argv[4]||1);const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};Math.random=rnd;
+const a=st.find(s=>s.id==='starter-'+process.argv[2]),b=st.find(s=>s.id==='starter-'+process.argv[3]);const s=E.newGame({rnd});E.addPlayer(s,0,process.argv[2],{hero:a.hero,cards:a.cards},db,rnd);E.addPlayer(s,1,process.argv[3],{hero:b.hero,cards:b.cards},db,rnd);E.advance(s,db);let n=0,d=0,L=0;
+while(s.winner==null&&n++<4000&&s.day<40){let did=false;for(const p of[0,1]){const x=AI.next(s,p,db);if(x){if(E.act(s,p,x,db))E.act(s,p,{type:'pass'},db);did=true;break}}if(!did)break;for(const l of s.log.slice(L)){console.log('  '+l.m)}L=s.log.length;if(s.day!==d){d=s.day;console.log('=== jour',d,'positions',JSON.stringify(s.players.map(P=>P.pos)),'mana',s.players.map(P=>P.mana.length).join('/'),'main',s.players.map(P=>P.hand.length).join('/'))}}
+console.log('gagnant',s.players[s.winner]&&s.players[s.winner].name,'jour',s.day);

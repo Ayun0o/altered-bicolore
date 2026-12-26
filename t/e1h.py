@@ -1,0 +1,2 @@
+from h import *
+b=B('ph'); hook(b.ctx); pg=b.page('play.html'); print(pg.evaluate("document.querySelector('#lobbyMsg').textContent")); print(pg.evaluate("(async()=>{try{const r=await fetch('starters.json');const j=await r.json();return [r.status,j.length,j.map(s=>!!AltPlay.DB[s.hero]).join()]}catch(e){return 'ERR '+e.message}})()")); print(pg.evaluate("[typeof AltLang,typeof AltFx,typeof AlteredAI,typeof AltRogue].join()")); print(b.errs); b.close()

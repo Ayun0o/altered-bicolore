@@ -1,0 +1,6 @@
+// L'ordinateur ne doit jamais modifier la partie pendant qu'il réfléchit
+const R='/home/claude/altered-bicolore';require(R+'/js/engine.js');require(R+'/js/ai.js');const E=globalThis.AlteredEngine,A=globalThis.AlteredAI,cards=require(R+'/cards.json'),st=require(R+'/starters.json');const db={};for(const c of cards)db[c.r]=c;E.prep(db);
+let seed=+process.argv[2]||7;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};Math.random=rnd;const F=['AX','BR','LY','MU','OR','YZ'],pick=a=>a[Math.floor(rnd()*a.length)];
+const deck=f=>{const h=pick(cards.filter(c=>c.t==='HERO'&&c.f===f)),pool=cards.filter(c=>c.t!=='HERO'&&c.f===f),d={};let n=0;while(n<39){const c=pick(pool);if((d[c.r]||0)<3){d[c.r]=(d[c.r]||0)+1;n++}}return{hero:h.r,cards:d}};
+let bad={},calls=0;for(let g=0;g<+(process.argv[3]||40);g++){const s=E.newGame({rnd});E.addPlayer(s,0,'A',deck(F[g%6]),db,rnd);E.addPlayer(s,1,'B',deck(pick(F)),db,rnd);E.advance(s,db);let n=0;while(s.winner==null&&n++<3000&&s.day<30){let did=false;for(const p of[0,1]){const b=JSON.stringify(s);const a=A.next(s,p,db,{lv:g%3});calls++;if(JSON.stringify(s)!==b){const k=s.step+' '+(s.choices[0]?s.choices[0].kind:'');bad[k]=(bad[k]||0)+1}if(a){if(E.act(s,p,a,db))E.act(s,p,{type:'pass'},db);did=true;break}}if(!did)break}}
+console.log('appels',calls,'parties modifiées par la réflexion :',JSON.stringify(bad));
