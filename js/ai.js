@@ -142,8 +142,24 @@
     return top.m ? { type: 'play', id: top.id, e: top.e, m: top.m } : { type: 'play', id: top.id, e: top.e };
   }
 
+  // Capacités rapides : {T} du héros, des Permanents et des Personnages, soutiens 🗑 de la Réserve.
+  // Elles ne coûtent pas son tour : il les utilise quand elles lui rapportent assez, et juste avant de passer sinon.
+  function bestQuick(s, p, db, last) {
+    const P = s.players[p], base = score(s, p, db); let best = null, bv = last ? 0.4 : 2.5;
+    for (const id of [P.hero].concat(P.lm, P.exp.H, P.exp.C, P.reserve)) for (const q of E.quicks(s, p, id, db)) {
+      if (q.err || !q.auto) continue;
+      const a = q.q === 'sup' ? { type: 'support', id, i: q.i } : { type: 'tap', id, i: q.i, s: q.s };
+      const c = clone(s), m0 = E.readyMana(c.players[p]); if (E.act(c, p, a, db)) continue;
+      let g = 0; while (c.winner == null && c.choices.length && c.choices[0].p === p && g++ < 6) { const b = bestChoice(c, p, db, 0) || { type: 'choose', target: null }; if (E.act(c, p, b, db)) break; }
+      const spent = Math.max(0, m0 - E.readyMana(c.players[p]));
+      const v = score(c, p, db) - base - (q.q === 'sup' ? (last ? 1 : 2.5) : 0) - (last ? 0 : 2 * spent);
+      if (v > bv) { bv = v; best = a; }
+    }
+    return best;
+  }
+
   // Renvoie la prochaine action de l'IA (joueur p), ou null s'il n'a rien à faire
-  function next(s, p, db) {
+  function next(s, p, db, opt) {
     if (s.winner != null) return null;
     if (s.choices.length) return s.choices[0].p === p ? (bestChoice(s, p, db) || { type: 'choose', target: null }) : null;
     const P = s.players[p]; if (!P) return null;
@@ -157,7 +173,9 @@
       }
       case 'AFTERNOON': {
         if (s.turn !== p) return null;
-        const play = bestPlay(s, p, db); if (play) return play;
+        const play = bestPlay(s, p, db);
+        if (!opt || opt.quick !== false) { const q = bestQuick(s, p, db, !play); if (q) return q; }
+        if (play) return play;
         return s.inRush === p ? { type: 'skipRush' } : { type: 'pass' };
       }
       case 'CLEANUP': {

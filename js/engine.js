@@ -1509,6 +1509,11 @@
       if (s.winner !== null) return;
     }
   }
+  // Les dernières cartes dont un effet vient de s'appliquer : l'écran les fait luire un instant
+  function casting(s, id, f) {
+    const n = s.choices.length, m = s.log[s.log.length - 1]; f();
+    if (s.cards[id] && (s.choices.length > n || s.log.slice(m ? s.log.lastIndexOf(m) + 1 : 0).some(l => !/condition non remplie/.test(l.m)))) { const c = s.cast || { n: 0, l: [] }; s.cast = { n: c.n + 1, l: c.l.concat(id).slice(-8) }; }
+  }
   const CTXK = ['target', 't0', 'li', 'e', 'roll', 'fl', 'b', 'fromHand', 'cnt', 'handCost', 'tok', 'just'];
   const ctxOf = c => { const o = {}; for (const k of CTXK) if (c && c[k] !== undefined) o[k] = c[k]; return o; };
   // Ancien vocabulaire des cibles → filtre commun
@@ -1552,7 +1557,7 @@
         const out = []; for (const id of L) { const d = fiche(s, id); if (!s.cards[id]) continue; const A = a.tr === 'd' ? abil(d.ee || '').filter(x => x.k === 'sup') : abil(d.xe || '').filter(x => x.k === 'play' && x.tr.includes('{' + (a.tr || 'j') + '}')); for (const x of A) { const y = actsOf(x); if (y) out.push({ k: 'asId', id, acts: y, ci: { r: s.cards[id].ref, s: a.tr === 'd' ? 'e' : 'x', i: x.i } }); } }
         if (a.tr === 'd' && out.length) abUsed(s, 'd', p); run(out); break;
       }
-      case 'asId': { const o = CI; CI = a.ci || CI; if (s.cards[a.id]) log(s, a.ph ? a.ph + ' : effet de ' + cname(s, a.id, DBX) + '.' : '→ capacité de ' + cname(s, a.id, DBX) + '.'); runActs(s, p, a.id, a.acts, { e: expOf(s, a.id) }); CI = o; break; }
+      case 'asId': { const o = CI; CI = a.ci || CI; if (s.cards[a.id]) log(s, a.ph ? a.ph + ' : effet de ' + cname(s, a.id, DBX) + '.' : '→ capacité de ' + cname(s, a.id, DBX) + '.'); casting(s, a.id, () => runActs(s, p, a.id, a.acts, { e: expOf(s, a.id) })); CI = o; break; }
       case 'asMine': { const L = ctx.li, d = L && DBX[(s.cards[L.id] || {}).ref]; if (!d) break; const A = abil(d.xe || '').filter(x => x.k === 'play' && x.tr.includes('{r}')).map(x => ({ x, y: actsOf(x) })).filter(o => o.y); if (!A.length) { log(s, '→ aucune capacité à activer.'); break; } if (A.length === 1) { run(A[0].y, { e: ctx.e }); break; } s.choices.push({ p, kind: 'option', opt: false, left: 1, src: self, ctx, label: 'Quelle capacité activer ?', opts: A.map(o => ({ label: (d.x ? (clausesOf(d.x)[o.x.i] || o.x.t) : o.x.t).replace(/[\[\]#]/g, ''), acts: o.y })) }); break; }
       case 'selfD': { const d = fiche(s, self), A = abil(d.ee || '').find(x => x.k === 'sup'); if (!A) break; const y = actsOf(A); abUsed(s, 'd', p); if (y) run(y, { e: ctx.e }); else log(s, '⚠ ' + nm() + ' : capacité {D} à appliquer à la main.'); break; }
       case 'whoDraws': case 'whoResup': { const L = ctx.li; if (!L) break; const q = a.own ? L.own != null ? L.own : (s.cards[L.id] || {}).owner != null ? s.cards[L.id].owner : L.p : L.p; if (a.k === 'whoDraws') { const n = drawN(s, q, 1); if (n) log(s, '→ ' + s.players[q].name + ' pioche une carte.'); } else resupply(s, q, a.ex); break; }
@@ -1959,7 +1964,7 @@
     if (!y) { log(s, '⚠ effet à appliquer à la main.'); runActs(s, p, a.id, P0, {}); CI = null; return null; }
     let L = JSON.parse(JSON.stringify(y)); if (B.xtra) L.forEach(z => { if (z.k === 'choose') z.xtra = B.xtra; });
     if (P0.length) { const Z = JSON.parse(JSON.stringify(P0)), l = Z[Z.length - 1]; if (['choose', 'multi'].includes(l.k)) { then(l, L); L = Z; } else L = Z.concat(L); }
-    runActs(s, p, a.id, L, { e: expOf(s, a.id) }); CI = null; return null;
+    casting(s, a.id, () => runActs(s, p, a.id, L, { e: expOf(s, a.id) })); CI = null; return null;
   }
 
   // ---------- Capacités déclenchées (« Lorsque… ») ----------
@@ -2020,7 +2025,7 @@
           if (!t.k.includes(e.k) || !t.who(s, e, id, w, t.m, t.h)) continue;
           const acts = actsOf(t.A), n0 = s.cards[id] ? cname(s, id, DBX) : (TOKF[(e.tk || {}).n] || DBX[ref] || {}).n || '?'; if (!acts) { log(s, '⚠ ' + n0 + ' : capacité déclenchée à appliquer à la main.'); continue; }
           const ctx = { target: e.id, e: w.z === 'exp' ? w.e : e.e, roll: e.r, fl: e.fl, b: e.b }; if (e.li) ctx.li = e.li; if (e.k === 'tokc') ctx.tok = { q: e.q, e: e.e, tok: e.tok || null, lm: e.lm || null, res: e.res ? 1 : 0 }; if (e.k === 'gift') ctx.tok = { gift: e.w, ex: e.ex, e: e.e, tok: e.tok || null, lm: e.lm || null };
-          if (e.k === 'fwd') ctx.e = e.e; const o = CI; CI = { r: ref, s: sec, i: t.A.i }; const times = /for each of my boosts$/.test(t.h) ? e.b : 1; const L = []; for (let i = 0; i < times; i++) L.push(...acts); runActs(s, ctl, id, L, ctx); CI = o;
+          if (e.k === 'fwd') ctx.e = e.e; const o = CI; CI = { r: ref, s: sec, i: t.A.i }; const times = /for each of my boosts$/.test(t.h) ? e.b : 1; const L = []; for (let i = 0; i < times; i++) L.push(...acts); casting(s, id, () => runActs(s, ctl, id, L, ctx)); CI = o;
         }
       };
       const ids = []; for (const X of s.players) if (X) ids.push(...(X.hero ? [X.hero] : []), ...X.exp.H, ...X.exp.C, ...X.lm, ...X.reserve);

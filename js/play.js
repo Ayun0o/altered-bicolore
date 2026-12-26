@@ -597,7 +597,7 @@
   })();
   { const b = document.querySelector('[data-tool="sfx"]'); if (b && !SFX.on) b.textContent = '🔇 Sons'; }
   // Petites animations non bloquantes : carte posée, boosts / statuts qui tombent sur la carte, dé lancé
-  let SNAP = null, LOGN = 0, POSS = null, HANDN = null;
+  let SNAP = null, LOGN = 0, POSS = null, HANDN = null, CAST = null;
   function animate(before) {
     const cur = {};
     for (const id in V.cards) { const c = V.cards[id], L = locate(id); if (!L) continue; cur[id] = { p: L.p, z: L.z, b: c.boost || 0, st: (c.fleeting ? 'f' : '') + (c.anchored ? 'a' : '') + (c.asleep ? 's' : '') + (c.completed ? 'c' : ''), ct: c.ctr ? Object.values(c.ctr).reduce((a, v) => a + v, 0) : 0 }; }
@@ -619,6 +619,9 @@
     if (sTok) setTimeout(() => SFX.token(), 140);
     if (sMove) setTimeout(() => SFX.move(), 60);
     if (SNAP) { let k = 0; for (const id in cur) { const n = cur[id], o = SNAP[id]; if (n.z === 'mana' && o && o.z !== 'mana') manaFly(id, n.p, k++, before); } }
+    // La carte dont l'effet vient de s'appliquer luit un instant : on voit d'où ça vient
+    { const q = V.cast, n = q ? q.n : 0; if (CAST !== null && n > CAST && SPD) [...new Set(q.l.slice(CAST - n))].forEach((id, i) => { const el = document.querySelector('#game .main .c[data-id="' + id + '"]');
+      if (el) el.animate([{ boxShadow: '0 0 0 0 #ffd76a00, 0 0 0 0 #ffd76a00' }, { boxShadow: '0 0 0 3px #ffd76a, 0 0 20px 7px #ffd76acc', offset: .3 }, { boxShadow: '0 0 0 2px #ffd76a99, 0 0 14px 4px #ffd76a77', offset: .6 }, { boxShadow: '0 0 0 0 #ffd76a00, 0 0 0 0 #ffd76a00' }], { duration: 1300 * AS(), delay: i * 220 * AS(), easing: 'ease-in-out' }); }); CAST = n; }
     SNAP = cur;
     if (V.log.length < LOGN) LOGN = V.log.length;
     const fresh = V.log.slice(LOGN); LOGN = V.log.length;
@@ -683,7 +686,7 @@
   const quickAct1 = q => JSON.stringify({ type: 'tap', id: q.id, i: q.i, s: q.s });
   // Capacités de la carte sélectionnée ({T}, {D}, compteurs…) : un bouton chacune, avec sa phrase
   function quickBtns() {
-    if (!sel || !card(sel)) return ''; const L = locate(sel); if (!L || L.p !== me) return ''; const Q = E.quicks(V, me, sel, DB); if (!Q.length) return '';
+    if (!sel || !card(sel)) return ''; const L = locate(sel); if (!L || L.p !== me) return ''; const Q = E.quicks(V, me, sel, DB); if (!Q.length || (card(sel).ex && Q.every(q => q.err))) return '';
     return '<div class="qks" data-noi18n>' + Q.map(q => '<button class="qkb" data-act=\'' + esc(quickAct1(q)) + '\'' + (q.err ? ' disabled title="' + esc(LANG === 'en' ? LG.tr(q.err) : q.err) + '"' : '') + '><b>▶</b><span>' + LG.rich(quickTxt(q)) + (q.err ? ' <em>' + esc(LANG === 'en' ? LG.tr(q.err) : q.err) + '</em>' : '') + '</span></button>').join('') + '</div>';
   }
   // Petit bouton ▶ sur la carte sélectionnée quand elle a une capacité à activer
