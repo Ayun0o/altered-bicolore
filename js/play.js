@@ -275,7 +275,15 @@
   }
   let hist = [];
   let FR = [];   // étapes de la dernière action (carte posée, Crépuscule, Nuit, Matin), montrées une par une
-  function applyAct(p, a) { const snap = JSON.stringify(S), fr = []; E.onStep = (s, l, x) => { if (s === S && SPD) fr.push({ l, x, s: JSON.stringify(s) }); };
+  // Ce que joue l'adversaire et qui ne se verrait pas sur la table (sort, Permanent, capacité) est montré en grand avant l'effet, puis sa cible est entourée
+  function foretell(p, a, snap) {
+    if (!(SPD || mode === 'host') || mode === 'solo') return []; const P = S.players[p]; if (!P) return [];
+    if (a.type === 'choose') { const id = a.target; return typeof id === 'string' && S.cards[id] && S.players.some(X => X && (X.reserve.includes(id) || X.lm.includes(id) || X.exp.H.includes(id) || X.exp.C.includes(id))) ? [{ l: 'aim', x: { p, id }, s: snap }] : []; }
+    const k = a.type === 'play' ? 'play' : a.type === 'support' ? 'sup' : a.type === 'tap' || a.type === 'heroT' ? 'tap' : ''; if (!k) return [];
+    const id = a.id || P.hero, c = S.cards[id], d = c && DB[c.ref]; if (!d || c.tok || (k === 'play' && d.t === 'CHARACTER')) return [];
+    return [{ l: 'cast', x: { p, ref: c.ref, k: k === 'play' ? (d.t === 'SPELL' ? 'spell' : 'perm') : id === P.hero ? 'hero' : k }, s: snap }];
+  }
+  function applyAct(p, a) { const snap = JSON.stringify(S), fr = foretell(p, a, snap); E.onStep = (s, l, x) => { if (s === S && (SPD || mode === 'host')) fr.push({ l, x, s: JSON.stringify(s) }); };
     let err; try { err = E.act(S, p, a, DB); } finally { E.onStep = null; }
     if (!err) { FR.push(...fr); hist.push({ s: snap, by: p }); if (hist.length > 40) hist.shift(); } return err; }
   function undo(p) {
@@ -297,17 +305,25 @@
   // Montre les étapes l'une après l'autre (carte posée → effets ; Crépuscule → Nuit → Matin), puis l'état final. Un clic n'importe où passe à la suite.
   let SEQ = null;
   const sigV = v => JSON.stringify([v.players.map(X => X && [X.hand, X.reserve, X.lm, X.discard.length, X.exp, X.pos, X.mana.length, X.asc]), Object.values(v.cards).map(c => [c.boost, c.ex, c.fleeting, c.anchored, c.asleep, c.completed, c.ctr])]);
-  const STEPMS = { play: 620, dusk: 1500, night: 1150, morning: 500 };
+  const STEPMS = { play: 620, dusk: 1500, night: 1150, morning: 500, cast: 1900, aim: 800 };
   function present(frames, fin) {
     if (SEQ) { clearTimeout(SEQ.t); SEQ = null; }
     const L = !SPD || document.hidden || !fin || !Array.isArray(frames) ? [] : frames.filter(f => f && f.v);
     // une étape qui ne montre rien de nouveau par rapport à la suivante est sautée (sauf le Crépuscule et la Nuit)
-    const K = L.filter((f, i) => { if (f.l === 'dusk' || f.l === 'night') return true; if (f.l === 'morning') return false; const n = L[i + 1] ? L[i + 1].v : fin; return sigV(f.v) !== sigV(n); });
-    const end = () => { SEQ = null; document.body.removeAttribute('data-seq'); V = fin; render(); if (mode === 'ai') aiTick(); };
+    const K = L.filter((f, i) => { if (f.l === 'dusk' || f.l === 'night') return true; if (f.l === 'cast' || f.l === 'aim') return !!f.x && f.x.p !== me; if (f.l === 'morning') return false; const n = L[i + 1] ? L[i + 1].v : fin; return sigV(f.v) !== sigV(n); });
+    const end = () => { SEQ = null; announce(null); document.body.removeAttribute('data-seq'); V = fin; render(); if (mode === 'ai') aiTick(); };
     if (!K.length) { end(); return; }
     clearTimeout(aiT); SEQ = { end };
-    const go = i => { if (!K[i]) { end(); return; } V = K[i].v; SEQ.l = K[i].l; SEQ.x = K[i].x; document.body.dataset.seq = K[i].l; render(); SEQ.t = setTimeout(() => go(i + 1), STEPMS[K[i].l] * AS()); };
+    const go = i => { if (!K[i]) { end(); return; } V = K[i].v; SEQ.l = K[i].l; SEQ.x = K[i].x; document.body.dataset.seq = K[i].l; render(); announce(K[i]); SEQ.t = setTimeout(() => go(i + 1), STEPMS[K[i].l] * AS()); };
     go(0);
+  }
+  // La carte adverse en grand au milieu de la table, ou un cercle rouge autour de sa cible
+  function announce(f) {
+    document.querySelectorAll('#game .aimed').forEach(e => e.classList.remove('aimed')); const o = $('cast'); if (o) { o.id = ''; o.classList.add('out'); setTimeout(() => o.remove(), 260 * AS()); }
+    if (!f || !f.x) return; const x = f.x, en = LANG === 'en';
+    if (f.l === 'aim') { document.querySelectorAll('#game .c[data-id="' + x.id + '"]').forEach(e => e.classList.add('aimed')); return; }
+    if (f.l !== 'cast' || !DB[x.ref]) return; const X = V.players[x.p], T = { spell: ['joue un sort', 'plays a spell'], perm: ['joue un Permanent', 'plays a Permanent'], sup: ['utilise un Soutien', 'uses a Support ability'], tap: ['utilise une capacité', 'uses an ability'], hero: ['utilise son héros', 'uses their hero'] }[x.k] || ['', ''];
+    const b = document.createElement('div'); b.id = 'cast'; b.className = 'castb'; b.dataset.noi18n = ''; b.innerHTML = '<div class="castc">' + zoomHtml({ ref: x.ref }) + '</div><span><b>' + esc(X ? X.name : '') + '</b> ' + T[en ? 1 : 0] + '</span>'; $('game').appendChild(b);
   }
   function skipSeq() { if (!SEQ) return false; clearTimeout(SEQ.t); SEQ.end(); return true; }
   // Niveau de l'ordinateur en partie libre (0 Facile, 1 Normal, 2 Difficile), choisi au salon ; le tutoriel reste au plus facile, l'Aventure fixe le sien
@@ -686,7 +702,7 @@
   }
   function renderPrompt(P, O) {
     const pr = $('prompt'); let h = '';
-    if (SEQ && SEQ.l) { if (SEQ.l === 'play') return; pr.innerHTML = '<b>' + ({ dusk: 'Crépuscule', night: 'Nuit', morning: 'Matin' })[SEQ.l] + '</b><span class="note"> ' + ({ dusk: 'les expéditions avancent', night: 'les personnages rentrent en Réserve', morning: '' })[SEQ.l] + '</span>'; return; }
+    if (SEQ && SEQ.l) { if (SEQ.l === 'play' || SEQ.l === 'cast' || SEQ.l === 'aim') return; pr.innerHTML = '<b>' + ({ dusk: 'Crépuscule', night: 'Nuit', morning: 'Matin' })[SEQ.l] + '</b><span class="note"> ' + ({ dusk: 'les expéditions avancent', night: 'les personnages rentrent en Réserve', morning: '' })[SEQ.l] + '</span>'; return; }
     if (!O || !P) { pr.innerHTML = '<span class="note">En attente de l’adversaire…</span>'; return; }
     const r = V.ready[me], ch = CH();
     if (ch) {

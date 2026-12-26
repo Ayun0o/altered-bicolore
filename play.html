@@ -784,7 +784,13 @@ body.rgon{background:radial-gradient(ellipse at 18% 0%,color-mix(in srgb,var(--r
 body.noanim .c.landed,body.noanim .c .drop,body.noanim .hand .c.drawn,body.noanim #hand .c.swapin,body.noanim .die,body.noanim .manaico.mgain{animation:none!important}
 /* Réglage de vitesse */
 .quitrow{display:flex;gap:6px;margin:8px 0 2px}.quitrow button{flex:1 1 0;min-width:0}
-#resumeBox{display:grid;gap:8px;margin:14px 0}body.lost #game .bar #conn{display:block;position:fixed;top:0;left:0;right:0;z-index:70;max-width:none;padding:calc(7px + env(safe-area-inset-top)) 12px 7px;text-align:center;font-size:14px;font-weight:600;color:#241a06;background:#f0c75a;white-space:normal}#toast.ok{background:#1f4a38;border-color:#4fa37c;color:#eafff4}#resumeBox[hidden]{display:none}.rsm{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:8px;max-width:560px}.rsm button{min-height:56px;border-radius:12px}.rsm .pri{display:grid;gap:1px;text-align:left;padding:8px 16px;justify-items:start;background:linear-gradient(180deg,#e8bf5a,#b98a24);border-color:#e8c878;color:#221a08}.rsm .pri b{font-size:17px}.rsm .pri small{font-size:13px;opacity:.85}
+#resumeBox{display:grid;gap:8px;margin:14px 0}body.lost #game .bar #conn{display:block;position:fixed;top:0;left:0;right:0;z-index:70;max-width:none;padding:calc(7px + env(safe-area-inset-top)) 12px 7px;text-align:center;font-size:14px;font-weight:600;color:#241a06;background:#f0c75a;white-space:normal}.castb{position:fixed;inset:0;z-index:58;display:grid;align-content:center;justify-items:center;gap:12px;pointer-events:none;background:radial-gradient(circle at 50% 46%,#05070fa8,#05070f66 55%,transparent 80%);animation:castbg calc(.3s*var(--as,1)) ease-out both}
+.castc{width:min(62vw,300px);border-radius:14px;overflow:hidden;box-shadow:0 18px 60px #000c,0 0 0 1px #ffffff22;animation:castin calc(.42s*var(--as,1)) cubic-bezier(.2,.85,.3,1) both;container-type:inline-size}.castc img{width:100%;display:block}
+.castb>span{background:#0b0e18e6;color:#fff;font-size:15px;padding:7px 15px;border-radius:12px;animation:castbg calc(.42s*var(--as,1)) ease-out both}.castb>span b{color:#ff9a86}
+body[data-seq=cast] .diefx{display:none}.castb.out{animation:castout calc(.24s*var(--as,1)) ease-in both}.castb.out .castc{animation:castoutc calc(.24s*var(--as,1)) ease-in both}
+@keyframes castbg{from{opacity:0}}@keyframes castin{from{opacity:0;transform:translateY(-34vh) scale(.3)}}@keyframes castout{to{opacity:0}}@keyframes castoutc{to{transform:scale(.8)}}
+.c.aimed{outline:3px solid #ff5d4d!important;outline-offset:3px;border-radius:6px;animation:aimp calc(.8s*var(--as,1)) ease-in-out both}@keyframes aimp{0%{outline-offset:16px;outline-color:transparent}45%{outline-offset:3px}}
+#toast.ok{background:#1f4a38;border-color:#4fa37c;color:#eafff4}#resumeBox[hidden]{display:none}.rsm{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:8px;max-width:560px}.rsm button{min-height:56px;border-radius:12px}.rsm .pri{display:grid;gap:1px;text-align:left;padding:8px 16px;justify-items:start;background:linear-gradient(180deg,#e8bf5a,#b98a24);border-color:#e8c878;color:#221a08}.rsm .pri b{font-size:17px}.rsm .pri small{font-size:13px;opacity:.85}
 .spdrow{display:flex;align-items:center;gap:4px;margin:8px 0 2px;font-size:13px}.spdrow span{margin-right:4px;color:var(--mut,#aaa)}
 .spdrow button{min-height:28px;padding:2px 9px;font-size:13px}.spdrow button.on{background:#f5c518;color:#1a1400;border-color:#f5c518}
 /* Amélioration : 4e case avec les actions, fenêtres de mutation */
@@ -1202,7 +1208,7 @@ body.rgon{overflow-x:clip}
 <script src="js/rogue.js?v=1798259866"></script>
 <script src="js/lang.js?v=1798250823"></script>
 <script src="js/fx.js?v=1798241211"></script>
-<script src="js/play.js?v=1798259395"></script>
+<script src="js/play.js?v=1798260619"></script>
 <script>
 (function(){const b=document.body,t=document.getElementById('sideTab'),bg=document.getElementById('sideBg'),log=document.getElementById('log');
  t.onclick=()=>{b.classList.add('sideopen');t.classList.remove('new')};bg.onclick=()=>b.classList.remove('sideopen');
