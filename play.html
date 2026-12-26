@@ -971,6 +971,64 @@ body[data-foe=mini1] #game .zone.exp:not(.mine),body[data-foe=mini2] #game .zone
  #handMini{top:auto!important;bottom:calc(var(--hw)*.4 + 60px);right:4px}
 }
 @media(min-width:560px) and (max-width:900px){#game .hand .cards#hand{max-width:none}}
+/* ---------- Choix en cours, façons de jouer, capacités (26/12) ---------- */
+.sy{display:inline-grid;place-items:center;min-width:1.35em;height:1.35em;padding:0 .1em;font-style:normal;font-size:.95em;line-height:1;vertical-align:-.22em;border-radius:.4em;background:#ffffff1f;color:#fff}
+.sy.co{border-radius:50%;background:#3f7fd6;font-weight:700;font-size:.84em}
+.spdrow button[data-spd="0"].on{background:#3b3420!important;border-color:#f5c518!important;box-shadow:0 0 0 1px #f5c518}
+.sy.te{background:#ffffff1a center/72% no-repeat}
+#prompt .cht{display:block;line-height:1.3;font-size:14px}
+#prompt .chs{display:block;margin-top:3px;font-size:12.5px;line-height:1.45;color:#ddd3b8;overflow-wrap:anywhere}
+#prompt .chs>i:first-child{font-style:normal;font-weight:600;color:#f0cf7a}
+#prompt .chs>i:first-child::after{content:' ·'}
+#prompt .ch2{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:1}
+#prompt .chfar{display:flex;flex-wrap:wrap;gap:5px;align-items:center;width:100%;font-size:12px;color:#c9c0a6}
+#prompt .chfar button{min-height:28px;padding:2px 10px;font-size:12px}
+#prompt .chopts{display:grid;gap:6px;width:100%}
+#prompt .chopts button{text-align:left;line-height:1.35;height:auto;min-height:36px;padding:7px 11px;font-weight:500}
+#prompt .chopts.yn{grid-template-columns:1fr 1fr}#prompt .chopts.yn button{text-align:center}
+#prompt .chopts button .sy{background:#0000002b;color:inherit}#prompt .chopts button .sy.co{background:#3f7fd6;color:#fff}
+#prompt .chopts small{opacity:.75;font-size:.88em}
+#prompt.choosing .pbtn{width:100%}
+.qks{display:grid;gap:5px;width:100%}
+.qkb{display:flex;align-items:flex-start;gap:8px;text-align:left;height:auto!important;min-height:34px;padding:6px 9px!important;line-height:1.35!important;font-size:12.5px!important;font-weight:500;background:#f5c51820;border-color:#d9b25a88}
+.qkb>b{flex:none;width:20px;height:20px;border-radius:50%;background:#f5c518;color:#1a1400;display:grid;place-items:center;font-size:10px;margin-top:-1px}
+.qkb em{font-style:normal;opacity:.75}.qkb:disabled{opacity:.55}.qkb:disabled>b{background:#8c8468}
+.c.qk::before{content:'▶';position:absolute;right:-4px;top:-4px;z-index:4;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;background:#f5c518;color:#1a1400;font-size:8px;box-shadow:0 0 0 1.5px #fff,0 1px 4px #000a;pointer-events:none}
+.c.qk:has(.qact)::before{display:none}
+.c .tcost{position:absolute;right:-5px;bottom:-5px;z-index:5;min-width:22px;height:22px;border-radius:11px;padding:0 4px;display:grid;place-items:center;background:#2f6fce;color:#fff;font-size:12px;font-weight:800;box-shadow:0 0 0 2px #fff,0 2px 6px #000a}
+.c .pw b.dn{opacity:.75;box-shadow:inset 0 0 0 1.5px #ff8d7a}
+/* Jeton Signature : illustration du héros, nom, coût de Réserve et texte */
+.sigc{display:block;position:relative;aspect-ratio:360/502;border-radius:6px;overflow:hidden;container-type:inline-size;background:linear-gradient(#0000 38%,#0b0d10e6 62%),var(--art,none) 50% 22%/190% auto no-repeat,var(--fc);box-shadow:inset 0 0 0 2px #0b0d10;color:#fff;line-height:1.2}
+.sigc.big{border-radius:14px}
+.sigc .sgc{position:absolute;left:4%;top:3%;width:19cqw;height:19cqw;border-radius:50%;display:grid;place-items:center;background:#2f6fce;box-shadow:0 0 0 1.6cqw #fff;font-size:12cqw}
+.sigc .sgn{position:absolute;left:29%;right:3%;top:5%;font-size:9.5cqw;font-weight:800;text-shadow:0 1px 3px #000,0 0 6px #000}
+.sigc .sgt{position:absolute;left:5%;right:5%;bottom:5%;font-size:7.4cqw}.sigc .sgt i:first-child{display:block;font-style:normal;opacity:.8;font-size:.86em;margin-bottom:.25em}
+.sigc .sgp{position:absolute;left:0;top:27%;display:grid;gap:1.6cqw}.sigc .sgp b{width:19cqw;height:16cqw;display:grid;place-items:center;font-size:11cqw;border-radius:0 3cqw 3cqw 0}
+.sigc .sgp .pF{background:var(--F)}.sigc .sgp .pM{background:var(--M)}.sigc .sgp .pW{background:var(--W)}
+/* Cartes révélées : en grand au-dessus de la table */
+#pickBox{position:fixed;left:0;right:290px;top:0;bottom:var(--handh,170px);z-index:42;display:grid;place-items:center;pointer-events:none;background:radial-gradient(closest-side,#0b0d10d9,#0b0d1080 70%,#0b0d1000)}
+#pickBox .pkc{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;padding:14px;pointer-events:auto;max-width:100%}
+#pickBox .c{width:min(210px,calc((100vw - 400px)/var(--n,4)));flex:none;animation:pkin .28s ease-out both;border-radius:10px}
+#pickBox .c img{border-radius:10px}
+#pickBox .c.tgt:hover{transform:translateY(-6px)}#pickBox .c{transition:transform .15s}
+#pickBox .c.no{filter:grayscale(.7) brightness(.6);cursor:default}
+@keyframes pkin{from{opacity:0;translate:0 18px}}
+@media(max-width:900px){
+ #game .actionbox.choosing{display:block!important;padding:8px 10px!important;max-height:calc(100dvh - 56px);overflow:auto;background:#1c180cf7}
+ #game:has(.actionbox.choosing) #myMana{visibility:hidden}
+ #game .actionbox.choosing .pbtn{display:block;margin-top:7px}
+ #game .actionbox.choosing .pbtn .row{justify-content:stretch;display:flex}#game .actionbox.choosing .pbtn .row.chopts{display:grid}
+ #game .actionbox.choosing .pbtn .row>button{flex:1}
+ #game .actionbox.choosing .chs{max-height:5.9em;overflow:auto}
+ #game .actionbox.choosing .chm{float:right;margin:0 0 2px 8px;padding:1px 8px;border-radius:9px;background:#2f6fce;color:#fff;font-size:12px;font-weight:700;line-height:1.5}
+ #game.tgh .hand{grid-template-rows:auto calc(var(--prh,54px) + 4px)!important}
+ #game .actionbox:has(>.qks){display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:7px 8px;background:#1c180cf7}
+ #game .actionbox>.qks{grid-column:1/-1;margin-left:-62px;width:calc(100% + 62px)}
+ #pickBox{right:0;top:44px;bottom:calc(var(--prh,54px) + 14px);background:#0b0d10e8}
+ #pickBox .pkc{gap:9px;padding:6px 9px}
+ #pickBox .c{width:min(calc((100vw - 48px)/var(--co,2)),calc((100dvh - 72px - var(--prh,54px))/var(--ro,2)/1.3944 - 6px))}
+}
+@media(min-width:901px){#prompt .chm{display:none}}
 </style>
 </head>
 <body>
@@ -1051,12 +1109,13 @@ body[data-foe=mini1] #game .zone.exp:not(.mine),body[data-foe=mini2] #game .zone
 <script src="js/uniques.js?v=1795785407"></script>
 <script src="js/cloud.js?v=1795813544"></script>
 <script src="js/formats.js?v=1795801233"></script>
-<script src="js/engine.js?v=1798241211"></script>
-<script src="js/ai.js?v=1795806638"></script>
+<script src="js/engine.js?v=1798245437"></script>
+<script src="js/ai.js?v=1798245437"></script>
 <script src="js/net.js?v=1795785407"></script>
 <script src="js/rogue.js?v=1795813544"></script>
+<script src="js/lang.js?v=1798245437"></script>
 <script src="js/fx.js?v=1798241211"></script>
-<script src="js/play.js?v=1798241211"></script>
+<script src="js/play.js?v=1798245437"></script>
 <script>
 (function(){const b=document.body,t=document.getElementById('sideTab'),bg=document.getElementById('sideBg'),log=document.getElementById('log');
  t.onclick=()=>{b.classList.add('sideopen');t.classList.remove('new')};bg.onclick=()=>b.classList.remove('sideopen');

@@ -1,7 +1,7 @@
 // Interface de la table de jeu
 (function () {
   'use strict';
-  const E = window.AlteredEngine, NET = window.AlteredNet;
+  const E = window.AlteredEngine, NET = window.AlteredNet, LG = window.AltLang;
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
@@ -70,7 +70,7 @@
   }
 
   async function init() {
-    try { const r = await fetch('cards.json?v=1795813427'); for (const c of await r.json()) DB[c.r] = c; const rs = await fetch('starters.json'); STARTERS = (await rs.json()).filter(s => DB[s.hero]); } catch (e) { $('lobbyMsg').textContent = 'Impossible de charger les cartes.'; return; }
+    try { const r = await fetch('cards.json?v=1795813427'); for (const c of await r.json()) DB[c.r] = c; E.prep(DB); LG.use(DB); const rs = await fetch('starters.json'); STARTERS = (await rs.json()).filter(s => DB[s.hero]); } catch (e) { $('lobbyMsg').textContent = 'Impossible de charger les cartes.'; return; }
     const qd = new URLSearchParams(location.search).get('deck');
     if (qd) { try { let s = qd.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const o = JSON.parse(decodeURIComponent(escape(atob(s))));
       if (o && DB[o.h]) { const all = store.get('alt-bi-decks', {}); const cards = {}; for (const [r, n] of Object.entries(o.c || {})) if (DB[r]) cards[r] = Math.max(0, Math.min(9, n | 0));
@@ -281,17 +281,24 @@
     const L = [...refs].filter(r => DB[r]).map(r => IMG(DB[r].u ? uqBase(AltUniques.familyOf(r), DB[r].f, DB) : r)).concat(['img/ui/scan/cardback.webp']); let i = 0; const nx = () => { const u = L[i++]; if (!u) { setTimeout(() => PREL = null, 1000); return; } const m = new Image(); m.onload = m.onerror = nx; m.src = u; }; for (let k = 0; k < 4; k++) nx(); }
   function setConn(t) { $('conn').textContent = t; }
   // Petit message au-dessus de la zone de jeu (« Pas assez de mana »…)
-  let flashT; function flash(m) { let t = $('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); } t.textContent = m; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(flashT); flashT = setTimeout(() => t.classList.remove('on'), 2600); }
+  let flashT; function flash(m) { let t = $('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); } t.textContent = LANG === 'en' ? LG.tr(m) : m; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(flashT); flashT = setTimeout(() => t.classList.remove('on'), 2600); }
 
   // ---------- Rendu ----------
   let TOKENS = [];
   fetch('tokens.json').then(r => r.json()).then(t => { TOKENS = Array.isArray(t) ? t : []; }).catch(() => { });
-  const tokName = n => { const t = TOKENS.find(x => x.en.toLowerCase() === String(n).toLowerCase()); return t ? (LANG === 'en' ? t.en : t.fr) : n; };
+  const tokName = n => { const t = TOKENS.find(x => x.en.toLowerCase() === String(n).toLowerCase()), k = t ? null : E.tokFiche(n); return t ? (LANG === 'en' ? t.en : t.fr) : k ? (LANG === 'en' ? k.en : k.n) : n; };
+  // Noms de jetons : le moteur les garde en anglais, on les affiche dans la langue choisie
+  const tokTx = t => LANG === 'en' ? t : TOKENS.reduce((m, x) => m.includes(x.en) ? m.split(x.en).join(x.fr) : m, String(t)).replace(/\bAerolith\b/g, 'Aérolithe').replace(/\bManaseed\b/g, 'Graine de Mana');
   const card = id => V.cards[id];
   const data = c => c && (c.tok ? null : DB[c.ref]);
   const LMREF = { aerolith: 'ALT_CYCLONE_B_NE_03_C', manaseed: 'ALT_DUSTER_B_NE_04_C' };
   const tokRef = n => { const k = String(n).toLowerCase(); if (LMREF[k]) return LMREF[k]; const t = TOKENS.find(x => x.en.toLowerCase() === k); return t && t.r; };
+  // Jeton Signature d'un héros (set 7) : pas d'image officielle, on la compose avec l'illustration du héros
+  const sigHero = f => Object.keys(DB).find(r => DB[r].t === 'HERO' && DB[r].f === f && DB[r].s === 'FUGUE');
+  function sigCard(d, big) { const h = sigHero(d.f), sy = (LANG === 'en' ? d.ste : d.st.map(x => LG.subFr(String(x).toLowerCase()))).join(' · ');
+    return '<span class="sigc' + (big ? ' big' : '') + '" style="--fc:' + (FC[d.f] || '#555') + (h ? ';--art:url(\'' + esc(IMG(h, big)) + '\')' : '') + '"><b class="sgc">' + d.rc + '</b><b class="sgn">' + esc(NM(d)) + '</b><span class="sgt"><i>' + esc((LANG === 'en' ? 'Token' : 'Jeton') + ' · ' + sy) + '</i>' + LG.rich(TX(d)) + '</span><span class="sgp">' + d.p.map((x, i) => '<b class="p' + 'FMW'[i] + '">' + esc(x) + '</b>').join('') + '</span></span>'; }
   function img(c) {
+    if (!c.tok && DB[c.ref] && DB[c.ref].sig) return sigCard(DB[c.ref]);
     if (c.tok) { const r = tokRef(c.tok.n); if (r) return '<img draggable="false" alt="' + esc(tokName(c.tok.n)) + '" src="img/tok/' + r + '_' + LANG + '.webp">' + (c.tok.p ? '<span class="tokst">' + c.tok.p.join('/') + '</span>' : ''); }
     return imgOld(c);
   }
@@ -306,39 +313,12 @@
  const panel=(tx||ec||gold)?'<span class="uqt"><span class="uqm">'+F(tx)+gold+'</span>'+(ec?'<span class="uqs">'+F(ec)+'</span>':'')+'</span>':'';
  return '<span class="uqo">'+art+'<span class="ub"></span><span class="ue"></span><span class="uc uc1">'+n(c.c)+'</span><span class="uc uc2">'+n(c.rc)+'</span><span class="us s0">'+n(p[0])+'</span><span class="us s1">'+n(p[1])+'</span><span class="us s2">'+n(p[2])+'</span>'+panel+(panel?'':legacy)+'<span class="uf"></span></span>'}
   function uqBase(fam,f,MAP){const r1=fam+'_R1',r2=fam+'_R2';if(MAP[r2]&&MAP[r2].f===f)return r2;if(MAP[r1])return r1;return fam+'_C'}
-    function imgOld(c) { return c.tok ? '<div class="tok"><b>' + esc(tokName(c.tok.n)) + '</b><span>' + c.tok.p.join(' / ') + '</span><span class="note">jeton</span></div>' : ((DB[c.ref] && DB[c.ref].u) ? '<span class="uqw"><img draggable="false" alt="' + esc(NM(DB[c.ref])) + '" src="img/' + LANG + '/' + encodeURIComponent(uqBase(AltUniques.familyOf(c.ref), DB[c.ref].f, DB)) + '.webp">' + uqOverlay(DB[c.ref]) + '</span><span class="uqtag">U</span>' : '<img draggable="false" alt="' + esc(NM(DB[c.ref])) + '" src="' + IMG(c.ref) + '">'); }
+    function imgOld(c) { return c.tok ? '<div class="tok"><b>' + esc(tokName(c.tok.n)) + '</b><span>' + (c.tok.p || []).join(' / ') + '</span><span class="note">jeton</span></div>' : ((DB[c.ref] && DB[c.ref].u) ? '<span class="uqw"><img draggable="false" alt="' + esc(NM(DB[c.ref])) + '" src="img/' + LANG + '/' + encodeURIComponent(uqBase(AltUniques.familyOf(c.ref), DB[c.ref].f, DB)) + '.webp">' + uqOverlay(DB[c.ref]) + '</span><span class="uqtag">U</span>' : '<img draggable="false" alt="' + esc(NM(DB[c.ref])) + '" src="' + IMG(c.ref) + '">'); }
   const CH = () => V && V.choices && V.choices[0];
+  // C'est le moteur qui dit si une carte est une cible permise : l'interface et les règles ne peuvent pas se contredire
   function isTarget(id) {
-    const ch = CH(); if (!ch || ch.p !== me) return false;
-    const L = locate(id); if (!L) return false; const c = card(id);
-    if (ch.grp && ((V.picked || {})[ch.grp] || []).includes(id)) return false;
-    if (ch.kind === 'reserve') return L.z === 'reserve';
-    if (ch.kind === 'hand') return L.z === 'hand' && L.p === me;
-    const perm = !c.tok && /PERMANENT/.test((DB[c.ref] || {}).t || '');
-    if (ch.kind === 'perm') return perm && (L.z === 'exp' || L.z === 'lm') && (ch.max == null || E.num(DB[c.ref].c) <= ch.max);
-    if (ch.kind === 'any') return L.z === 'exp' || L.z === 'lm';
-    if (ch.kind === 'ownchar') { const src = locate(ch.src); return L.z === 'exp' && L.p === me && (!src || src.z !== 'exp' || src.e === L.e); }
-    const isChar = c.tok ? !c.tok.lm : (DB[c.ref] || {}).t === 'CHARACTER';
-    if (ch.kind === 'mychar') return L.z === 'exp' && L.p === me && isChar && (ch.max == null || c.tok || E.num(DB[c.ref].c) <= ch.max);
-    if (ch.kind === 'charres') return (L.z === 'exp' || L.z === 'reserve') && isChar;
-    if (ch.kind === 'myres') return L.z === 'reserve' && L.p === me && (!ch.notSelf || id !== ch.src);
-    if (ch.kind === 'reschar') return L.z === 'reserve' && isChar;
-    if (ch.kind === 'myctr') return L.p === me && c.ctr && Object.values(c.ctr).some(v => v >= (ch.act.n || 1));
-    if (ch.fb && !(c.fleeting || c.boost > 0)) return false;
-    if (ch.tokOnly && !(c.tok && !c.tok.lm)) return false;
-    if (ch.exOnly && !c.ex) return false;
-    if (ch.st1 && !c[ch.st1]) return false;
-    if (ch.facing && !(L.z === 'exp' && L.p !== me)) return false;
-    if (ch.tf && !c.tok && (DB[c.ref] || {}).t !== ch.tf) return false;
-    if (ch.kind === 'oppany') return L.p !== me && (L.z === 'exp' || L.z === 'lm');
-    if (ch.kind === 'readyable') return (L.z === 'reserve' && c.ex) || ((L.z === 'exp' || L.z === 'lm') && c.ex);
-    if (ch.kind === 'augm' || ch.kind === 'anyres') return ['exp', 'reserve', 'lm'].includes(L.z) && (c.boost > 0 || (c.ctr && Object.values(c.ctr).some(v => v > 0)));
-    if (ch.maxStat != null) { const pw = c.tok ? c.tok.p : (DB[c.ref] || {}).p || [0, 0, 0]; if (pw.some(x => E.num(x) + c.boost > ch.maxStat)) return false; }
-    if (ch.kind === 'myperm') return L.p === me && (L.z === 'exp' || L.z === 'lm') && !c.tok && /PERMANENT/.test((DB[c.ref] || {}).t || '');
-    if (ch.min != null && !c.tok && E.num((DB[c.ref] || {}).c) < ch.min) return false;
-    if (ch.kind === 'char' && ch.status && !(c.fleeting || c.anchored || c.asleep)) return false;
-    if (ch.kind === 'char') return L.z === 'exp' && (c.tok || (DB[c.ref] || {}).t === 'CHARACTER') && (ch.max == null || c.tok || E.num(DB[c.ref].c) <= ch.max);
-    return false;
+    const ch = CH(); if (!ch || ch.p !== me || (ch.kind !== 'flt' && ch.kind !== 'pick') || !card(id)) return false;
+    try { return E.canTarget(V, ch, id, DB) === null; } catch (e) { return false; }
   }
   let GLOW = new Set();
   function computeGlow() {
@@ -349,16 +329,20 @@
   }
   function cardEl(id) {
     const c = card(id); if (!c) return '<div class="c"><div class="tok">?</div></div>';
-    const b = []; if (c.boost) b.push('+' + c.boost); if (c.ctr) for (const [k, v] of Object.entries(c.ctr)) if (v) b.push(v + ' ' + k);
+    const b = []; if (c.boost) b.push('+' + c.boost); if (c.ctr) for (const [k, v] of Object.entries(c.ctr)) if (v) b.push(v + ' ' + (LANG === 'en' ? k.charAt(0).toUpperCase() + k.slice(1) : E.CTN[k] || k));
     let stats = '';
     { const L = locate(id), d = DB[c.ref] || {}; const isChar = c.tok ? !c.tok.lm : d.t === 'CHARACTER';
-      if (L && (L.z === 'exp' || (d.u && isChar))) { const pw = c.tok ? c.tok.p : (d.p || []); stats = '<div class="pw">' + ['F', 'M', 'W'].map((k, i) => { const base = E.num(pw[i]); const v = base + (c.boost || 0); return '<b class="p' + k + (c.boost ? ' up' : '') + (c.asleep ? ' zz' : '') + '">' + v + '</b>'; }).join('') + '</div>'; } }
+      if (L && (L.z === 'exp' || (d.u && isChar))) { const pw = (c.tok ? c.tok.p : d.p) || [], now = L.z === 'exp' && isChar ? E.statsOf(V, id, DB) : null;
+        stats = '<div class="pw">' + ['F', 'M', 'W'].map((k, i) => { const base = E.num(pw[i]), v = now ? now[i] : base + (c.boost || 0); return '<b class="p' + k + (v > base ? ' up' : v < base ? ' dn' : '') + (c.asleep ? ' zz' : '') + '">' + v + '</b>'; }).join('') + '</div>'; } }
     const st = []; if (c.fleeting) st.push(['<img src="img/ui/scan/s_fleeting.svg" alt="">', 'Fugace']); if (c.anchored) st.push(['<img src="img/ui/scan/s_anchored.svg" alt="">', 'Ancré']); if (c.asleep) st.push(['<img src="img/ui/scan/s_asleep.svg" alt="">', 'Endormi']); if (c.completed) st.push(['🏅', 'Accomplie']);
     const k = pick.has(id), tossed = keep.R.has(id) || keep.L.has(id);
     const P = V.players[me]; const drag = P && c.owner === me && (P.hand.includes(id) || P.reserve.includes(id));
-    const Z = locate(id);
-    return '<div class="c' + (c.ex ? ' ex' : '') + (sel === id || k ? ' sel' : '') + (tossed ? ' toss' : '') + (isTarget(id) ? ' tgt' : '') + (GLOW.has(id) ? ' trig' : '') + '" data-id="' + esc(id) + '" data-z="' + (Z ? Z.z + Z.p + (Z.e || '') : '') + '"' + (drag ? ' draggable="true"' : '') + '>' + img(c) + stats + (st.length ? '<div class="st">' + st.map(x => '<i title="' + x[1] + '">' + x[0] + '</i>').join('') + '</div>' : '') + (b.length ? '<div class="bd">' + b.map(x => '<b' + (/^\+/.test(x) ? ' class="bst"' : '') + '>' + esc(x) + '</b>').join('') + '</div>' : '') + '</div>';
+    const Z = locate(id), tg = isTarget(id), more = tg && CH().kind === 'flt' ? E.toughOf(V, CH(), id, DB) : 0;
+    const qk = Z && Z.p === me && ['hero', 'lm', 'exp'].includes(Z.z) && myTurn() && E.quicks(V, me, id, DB).some(q => !q.err && q.auto);
+    return '<div class="c' + (c.ex ? ' ex' : '') + (qk ? ' qk' : '') + (sel === id || k ? ' sel' : '') + (tossed ? ' toss' : '') + (tg ? ' tgt' : '') + (GLOW.has(id) ? ' trig' : '') + '" data-id="' + esc(id) + '" data-z="' + (Z ? Z.z + Z.p + (Z.e || '') : '') + '"' + (drag ? ' draggable="true"' : '') + '>' + img(c) + stats + (st.length ? '<div class="st">' + st.map(x => '<i title="' + x[1] + '">' + x[0] + '</i>').join('') + '</div>' : '') + (b.length ? '<div class="bd">' + b.map(x => '<b' + (/^\+/.test(x) ? ' class="bst"' : '') + '>' + esc(x) + '</b>').join('') + '</div>' : '') + (more ? '<span class="tcost" title="' + (LANG === 'en' ? 'Tough: ' + more + ' more mana to target it' : 'Coriace : ' + more + ' mana de plus pour la cibler') + '">+' + more + '</span>' : '') + '</div>';
   }
+  // À moi de jouer une carte, rien d'autre en cours
+  const myTurn = () => !!(V && V.step === 'AFTERNOON' && V.turn === me && !(V.passed && V.passed[me]) && !CH() && V.winner == null);
   const cardsEl = ids => ids.map(cardEl).join('');
   const PH = { SETUP_MANA: 'Mise en place', MORNING: 'Matin', EXPAND: 'Matin', NOON: 'Midi', AFTERNOON: 'Après-midi', DUSK: 'Crépuscule', NIGHT: 'Nuit', CLEANUP: 'Nuit', END: 'Fin de partie' };
   function manaIcon(X, mine) {
@@ -394,10 +378,10 @@
       // Pendant le Crépuscule on montre les terrains qui viennent de faire avancer l'expédition (elle est déjà dans sa nouvelle région)
       const dusk = SEQ && SEQ.l === 'dusk' && SEQ.x ? SEQ.x.moves || {} : null;
       const winT = V.tie ? [] : dusk ? dusk[p + e] || [] : terr.filter(k => (t[k] > ot[k] || (asc && t[k] === ot[k])) && t[k] > 0);
-      const blocked = X.exp[e].some(id => { const c = card(id); return c && !c.tok && !c.asleep && E.kw(DB[c.ref]).defender; });
+      const why = winT.length && !V.tie && !dusk && V.players[o] ? E.blocked(V, p, e, DB) : null, blocked = !!why;
       const will = winT.length && !blocked;
       const tot = totPills(t, dusk ? winT : terr, winT);
-      const badge = V.tie ? '' : (winT.length && blocked ? '<span class="nowill" title="Bloquée par un Défenseur">🛡</span>' : '');
+      const badge = V.tie ? '' : (winT.length && blocked ? '<span class="nowill" title="' + esc(LANG === 'en' ? LG.tr(why) : why) + '" data-noi18n>🛡</span>' : '');
       const adv2 = dusk && dusk[p + e];
       return '<div class="zone exp e' + e + (mine ? ' mine' : '') + (will ? ' willz' : '') + (adv2 ? ' goes' : '') + '"' + (mine ? ' data-drop="' + e + '"' : '') + '><h3 class="xh"><span class="xstats"><span class="tot" id="tot-' + p + e + '">' + tot + '</span>' + badge + (asc ? '<span class="asc" title="Expédition élevée">⇑</span>' : '') + '</span><span class="xname">' + (e === 'H' ? 'Héros' : 'Compagnon') + '</span><span class="xarr"><button class="mini" data-pos="' + p + ',' + e + ',' + (e === 'C' ? 1 : -1) + '" title="' + (e === 'C' ? 'Avancer' : 'Reculer') + ' l’expédition">◀</button><button class="mini" data-pos="' + p + ',' + e + ',' + (e === 'C' ? -1 : 1) + '" title="' + (e === 'C' ? 'Reculer' : 'Avancer') + ' l’expédition">▶</button></span></h3><div class="cards">' + cardsEl(X.exp[e]) + '</div></div>';
     };
@@ -448,15 +432,15 @@
       '<div class="tcard start"><div class="tcimg" style="background-image:url(img/ui/scan/card_start_C.webp)"></div>' + zone(7, 'S Sc') + '</div>';
   }
   // En français, mes propres lignes sont à la deuxième personne (« Tu joues… » et pas « Toi joue… »)
-  const TUV = { joue: 'joues', passe: 'passes', pioche: 'pioches', met: 'mets', 'crée': 'crées', commence: 'commences', rejoint: 'rejoins', fait: 'fais', 'défausse': 'défausses', active: 'actives', annule: 'annules', choisit: 'choisis', refuse: 'refuses', lance: 'lances', 'déplace': 'déplaces', paie: 'paies', gagne: 'gagnes', 'mélange': 'mélanges', 'remélange': 'remélanges', 'épuise': 'épuises', redresse: 'redresses', 'révèle': 'révèles', remporte: 'remportes', devient: 'deviens', prend: 'prends', sacrifie: 'sacrifies', reprend: 'reprends', montre: 'montres' };
+  const TUV = { joue: 'joues', passe: 'passes', pioche: 'pioches', met: 'mets', 'crée': 'crées', commence: 'commences', rejoint: 'rejoins', fait: 'fais', 'défausse': 'défausses', active: 'actives', annule: 'annules', choisit: 'choisis', refuse: 'refuses', lance: 'lances', 'déplace': 'déplaces', paie: 'paies', gagne: 'gagnes', 'mélange': 'mélanges', 'remélange': 'remélanges', 'épuise': 'épuises', redresse: 'redresses', 'révèle': 'révèles', remporte: 'remportes', devient: 'deviens', prend: 'prends', sacrifie: 'sacrifies', reprend: 'reprends', montre: 'montres', 'dépense': 'dépenses', 'prépare': 'prépares', 'reçoit': 'reçois', jouera: 'joueras', garde: 'gardes', perd: 'perds', retourne: 'retournes', termine: 'termines', peut: 'peux', 'échange': 'échanges' };
   function toi(m) { const n = V.players[me] && V.players[me].name; if (!n || LANG === 'en') return m; const E1 = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     m = m.replace(new RegExp('^(\\s*→\\s*|🎲\\s*|[^:]{0,24}: )?' + E1 + ' (ne |se |s’)?([a-zà-ÿ]+)'), (x, a, b, v) => { const w = TUV[v] || (b && v === 'choisit' ? 'choisis' : null) || (v === 'ravitaille' ? 'ravitailles' : null); return w ? (a || '') + (a && !/^\s*→|🎲/.test(a) ? 'tu ' : 'Tu ') + (b ? (b === 'ne ' ? 'ne ' : b === 's’' ? 't’' : 'te ') : '') + w : x; });
     m = m.replace(new RegExp('l’expédition (Héros|Compagnon) de ' + E1 + '(?= )', 'g'), 'ton expédition $1').replace(new RegExp(' (de|chez|à) ' + E1 + '(?=[ .,)]|$)', 'g'), (x, a) => a === 'de' ? ' (toi)' : ' ' + a + ' toi');
     return m.replace(new RegExp(' (sa|son|ses) (main|deck|réserve|défausse|dernière|repères|tour|après-midi|mana)', 'g'), (x, a, b) => /^(\s*→\s*|🎲\s*)?Tu |: tu /.test(m) ? ' ' + ({ sa: 'ta', son: 'ton', ses: 'tes' })[a] + ' ' + b : x); }
   function logLine(m) {
-    let cls = 'lg'; const mine0 = V.players[me] && m.indexOf(V.players[me].name) === 0; m = toi(m); if (LANG !== 'en') for (const t of TOKENS) if (m.includes(t.en)) m = m.split(t.en).join(t.fr);
-    if (/^Jour \d+/.test(m)) cls += ' day';
-    else if (/^(Matin|Midi|Après-midi|Crépuscule|Nuit|Arène|Fin de partie|🏆)/.test(m)) cls += ' phase';
+    let cls = 'lg'; const mine0 = V.players[me] && m.indexOf(V.players[me].name) === 0; m = LANG === 'en' ? LG.tr(m, V.players[me] && V.players[me].name) : toi(m); m = tokTx(m);
+    if (/^(Jour|Day) \d+/.test(m)) cls += ' day';
+    else if (/^(Matin|Midi|Après-midi|Crépuscule|Nuit|Arène|Fin de partie|Morning|Noon|Afternoon|Dusk|Night|Arena|🏆)/.test(m)) cls += ' phase';
     else if (/^\s*→/.test(m)) cls += ' fx';
     else if (/^🎲/.test(m)) cls += ' dice';
     let t = esc(m);
@@ -468,7 +452,7 @@
     if (LANG !== 'en') t = t.replace(/^(\s*→\s*|🎲\s*)?(Tu)(?= )/, '$1<b class="who-me">$2</b>');
     const mine = mine0, theirs = V.players[1 - me] && m.indexOf(V.players[1 - me].name) === 0;
     if (cls === 'lg') cls += mine ? ' me' : theirs ? ' op' : '';
-    return '<div class="' + cls + '">' + t + '</div>';
+    return '<div class="' + cls + '"' + (LANG === 'en' ? ' data-noi18n' : '') + '>' + t + '</div>';
   }
   // ---------- Statistiques (enregistrées sur cet appareil) ----------
   let statDone = null;
@@ -547,7 +531,7 @@
     const md = MOOD[V.step] || 'noon'; if (document.body.dataset.mood !== md) document.body.dataset.mood = md;
     FX.patch($('phase'), '<span class="mood-ico">' + ICO[md] + '</span>Jour ' + V.day + ' · ' + (PH[V.step] || V.step) + (V.tie ? ' · Arène' : ''));
     { const nm = q => q === me ? (LANG === 'en' ? 'you' : 'toi') : V.players[q].name;
-      $('turnInfo').textContent = !O ? 'En attente du deuxième joueur…' : (LANG === 'en' ? 'First player: ' : 'Premier joueur : ') + nm(V.first) + (V.step === 'AFTERNOON' && !MOB() ? (LANG === 'en' ? (V.turn === me ? ' · your turn' : ' · ' + nm(V.turn) + '’s turn') : (V.turn === me ? ' · à toi de jouer' : ' · au tour de ' + nm(V.turn))) : ''); }
+      $('turnInfo').textContent = !O ? 'En attente du deuxième joueur…' : (LANG === 'en' ? 'First player: ' : 'Premier joueur : ') + nm(V.first) + (CH() && CH().p === me && !MOB() ? (LANG === 'en' ? ' · your choice' : ' · à toi de choisir') : V.step === 'AFTERNOON' && !MOB() ? (LANG === 'en' ? (V.turn === me ? ' · your turn' : ' · ' + nm(V.turn) + '’s turn') : (V.turn === me ? ' · à toi de jouer' : ' · au tour de ' + nm(V.turn))) : ''); }
     const put = (id, h) => FX.patch($(id), h);
     $('oppInfo').innerHTML = O ? '<b style="color:' + (FC[(DB[(card(O.hero) || {}).ref] || {}).f] || 'inherit') + '">' + esc(O.name) + '</b> · main ' + (O.handCount || 0) + ' · deck ' + (O.deckCount || 0) + ' · défausse ' + O.discard.length : 'En attente de l’adversaire…';
     put('oppMana', O ? manaIcon(O, false) : '');
@@ -557,7 +541,7 @@
     put('myExps', P ? expRow(me) : '');
     put('myStrip', P ? strip(P, me) : '');
     { // Téléphone : bascule auto sur la réserve quand on doit y choisir des cartes
-      const need = P && MOB() && ((V.step === 'CLEANUP' && !V.ready[me] && P.reserve.length > P.rl) || (CH() && CH().p === me && ['myres', 'reschar'].includes(CH().kind) && P.reserve.some(id => isTarget(id)) && !(V.players[1 - me] || { reserve: [] }).reserve.some(id => isTarget(id))));
+      const need = P && MOB() && ((V.step === 'CLEANUP' && !V.ready[me] && P.reserve.length > P.rl) || (CH() && CH().p === me && CH().kind === 'flt' && P.reserve.some(isTarget) && !Object.keys(V.cards).some(id => !P.reserve.includes(id) && isTarget(id))));
       const key = need ? V.day + V.step + (CH() ? JSON.stringify(CH()).length : '') : null;
       if (need && key !== AUTOK) { HV = 'R'; AUTOK = key; } else if (!need && AUTOK) { HV = 'H'; AUTOK = null; }
     }
@@ -655,27 +639,35 @@
     if (ch) {
       if (ch.p !== me) h = 'L’adversaire fait un choix…';
       else {
-        h = '<b>' + esc(ch.label) + '</b>';
-        if (ch.kind === 'exp') h += '<div class="row"><button class="pri" data-choose="H">Expédition Héros</button><button class="pri" data-choose="C">Expédition Compagnon</button></div>';
-        else if (ch.kind === 'option') h += '<div style="display:grid;gap:5px">' + ch.opts.map((o, i) => '<button class="pri" style="text-align:left" data-choose="' + i + '">' + esc(o.label) + '</button>').join('') + '</div>';
-        else if (ch.kind === 'anyexp') h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px"><button class="pri" data-choose="' + me + 'H">Mon Héros</button><button class="pri" data-choose="' + me + 'C">Mon Compagnon</button><button data-choose="' + (1 - me) + 'H">Héros adverse</button><button data-choose="' + (1 - me) + 'C">Compagnon adverse</button></div>';
-        else if (ch.kind === 'yesno') h += '<div class="row"><button class="pri" data-choose="yes">Oui</button><button data-choose="no">Non</button></div>';
-        else h += (MOB() ? '' : '<div class="note">Clique une carte en surbrillance.</div>') + (ch.opt ? '<div class="row"><button data-choose="none">Ne rien choisir</button></div>' : '');
+        const en = LANG === 'en', sn = LG.sentence(ch, ch.kind === 'option' && ch.opts.some(o => o.bi != null)), src = card(ch.src), nm = src ? (src.tok ? tokName(src.tok.n) : NM(DB[src.ref])) : '', done = ch.multi && ch.multi.done > 1;
+        const B = (v, t, pri, x) => '<button' + (pri ? ' class="pri"' : '') + ' data-choose="' + v + '"' + (x || '') + '>' + t + '</button>', two = (a, b) => '<div class="ch2">' + a + b + '</div>';
+        h = '<span class="chm" data-noi18n>' + E.readyMana(P) + ' mana</span><b class="cht" data-noi18n>' + esc(tokTx(LG.title(ch))) + '</b>' + (sn ? '<span class="chs" data-noi18n>' + (nm ? '<i>' + esc(nm) + '</i> ' : '') + sn + '</span>' : '');
+        if (ch.kind === 'exp') h += '<div class="row">' + two(B('H', en ? 'Hero' : 'Héros', 1), B('C', en ? 'Companion' : 'Compagnon', 1)) + (ch.any ? '<span class="chfar">' + (en ? 'Opponent’s side:' : 'Chez l’adversaire :') + ' ' + B((1 - me) + 'H', en ? 'Hero' : 'Héros') + B((1 - me) + 'C', en ? 'Companion' : 'Compagnon') + '</span>' : '') + '</div>';
+        else if (ch.kind === 'option') { const S = ch.opts.map((o, i) => [o, i]), yn = ch.opts.length === 2 && ch.opts.every(o => o.bi == null && String(o.label).length < 14);
+          h += '<div class="row chopts' + (yn ? ' yn' : '') + '" data-noi18n>' + S.map(([o, i]) => B(i, tokTx(LG.option(ch, o)), !(ch.opts.length > 1 && i === ch.opts.length - 1 && !(o.acts || []).length))).join('') + '</div>'; }
+        else if (ch.kind === 'anyexp') { const ok = k => !ch.only || ch.only.includes(k), q = 1 - me, L = [[me + 'H', en ? 'My Hero' : 'Mon Héros'], [me + 'C', en ? 'My Companion' : 'Mon Compagnon'], [q + 'H', en ? 'Opponent’s Hero' : 'Héros adverse'], [q + 'C', en ? 'Opponent’s Companion' : 'Compagnon adverse']].filter(x => ok(x[0]));
+          h += '<div class="row chopts yn" data-noi18n>' + L.map(x => B(x[0], x[1], x[0][0] === String(me))).join('') + '</div>'; }
+        else if (ch.kind === 'yesno') h += '<div class="row">' + B('yes', en ? 'Yes' : 'Oui', 1) + B('no', en ? 'No' : 'Non') + '</div>';
+        else if (ch.opt) h += '<div class="row" data-noi18n>' + B('none', done ? (en ? 'Done' : 'Terminé') : en ? 'Skip' : 'Ne rien faire', done) + '</div>';
       }
     }
+    else if (ASKM) { const en = LANG === 'en', T = m => m.m === 'scout' ? [en ? 'Scout' : 'Repérage', en ? 'then it goes to Reserve' : 'puis elle part en Réserve'] : m.m === 'temple' ? ['Temple', en ? 'as a Landmark' : 'comme Repère'] : m.pay ? [en ? 'Reduced cost' : 'Coût réduit', LG.payTxt(m.pay)] : m.only ? [en ? 'Reduced cost' : 'Coût réduit', en ? 'can only target a Gigantic Character' : 'ne peut cibler qu’un personnage Gigantesque'] : [en ? 'Normally' : 'Normalement', ''];
+      h = '<b data-noi18n>' + (en ? 'How do you play it?' : 'Comment la jouer ?') + '</b><div class="row chopts" data-noi18n>' + ASKM.M.map(m => { const t = T(m); return '<button class="pri" data-mode="' + m.m + '"><b>' + t[0] + '</b> · ' + m.cost + ' mana' + (t[1] ? ' <small>' + t[1] + '</small>' : '') + '</button>'; }).join('') + '<button data-mode="no">' + (en ? 'Cancel' : 'Annuler') + '</button></div>'; }
     else if (V.step === 'END') h = '<b>' + esc(V.players[V.winner].name) + ' gagne la partie !</b><div class="row">' + (ROGUE ? '<button class="pri" data-do="rogueEnd">Continuer l’aventure</button>' : '<button class="pri" data-do="rematch">Revanche</button>') + '</div>';
     else if (V.step === 'SETUP_MANA') { const need = 3 - P.mana.length; h = r ? 'En attente de l’adversaire…' : (LANG === 'en' ? 'Setup: <b>' + (MOB() ? 'tap ' : 'click ') + need + ' cards</b> for your mana (' : 'Mise en place : <b>' + (MOB() ? 'touche ' + need + ' cartes' : 'clique ' + need + ' cartes de ta main') + '</b> pour ton mana (') + pick.size + '/' + need + ').<div class="row"><button class="pri" data-do="mana"' + (pick.size !== need ? ' disabled' : '') + '>Valider</button></div>'; }
     else if (V.step === 'EXPAND') h = r ? 'En attente de l’adversaire…' : (MOB() ? (LANG === 'en' ? '<b>A card into mana?</b><br><span class="note">optional: tap a card</span><div' : '<b>Une carte en mana ?</b><br><span class="note">facultatif : touche une carte</span><div') : 'Matin : <b>clique une carte de ta main</b> pour la mettre en mana (facultatif).<div') + ' class="row"><button class="pri" data-do="mana">' + (pick.size ? 'Mettre en mana' : 'Ne rien mettre') + '</button></div>';
     else if (V.pending && ['noon', 'dusk', 'night'].includes(V.pending)) h = r ? 'En attente de l’adversaire…' : ({ noon: 'Midi', dusk: 'Crépuscule', night: 'Nuit' })[V.pending] + ' : des effets sont à appliquer à la main.<div class="row"><button class="pri" data-do="ready">Continuer</button></div>';
-    else if (V.step === 'AFTERNOON') h = V.turn === me ? '<b>À toi de jouer.</b><span class="hint"> Glisse une carte sur une expédition, ou clique-la puis clique l’expédition.</span><div class="row">' + (V.inRush === me ? '<button class="pri" data-act=\'{"type":"skipRush"}\'>Ne rien jouer de plus</button>' : '<button class="pri" data-do="pass">Passer</button>') + '</div>' + (V.passed[1 - me] ? '<div class="note">L’adversaire a passé<span class="hint"> : joue autant de cartes que tu veux</span>.</div>' : '') : (V.passed[me] ? 'Tu as passé. L’adversaire termine sa journée…' : 'Tour de l’adversaire…');
+    else if (V.step === 'AFTERNOON') h = V.turn === me ? '<b>À toi de jouer.</b><span class="hint"> Glisse une carte sur une expédition, ou clique-la puis clique l’expédition.</span>' + quickBtns() + '<div class="row"><button class="pri" data-do="pass">Passer</button></div>' + (V.passed[1 - me] ? '<div class="note">L’adversaire a passé<span class="hint"> : joue autant de cartes que tu veux</span>.</div>' : '') : (V.passed[me] ? 'Tu as passé. L’adversaire termine sa journée…' : 'Tour de l’adversaire…');
     else if (V.step === 'CLEANUP') {
       const over = P.reserve.length > P.rl || P.lm.length > P.ll;
       const nR = Math.max(0, P.reserve.length - P.rl), nL = Math.max(0, P.lm.length - P.ll), ok = keep.R.size === nR && keep.L.size === nL;
       h = r || !over ? 'En attente de l’adversaire…' : 'Nuit : <b>clique les cartes à défausser</b>' + (nR ? ' — réserve ' + keep.R.size + '/' + nR : '') + (nL ? ' — repères ' + keep.L.size + '/' + nL : '') + '.<div class="row"><button class="pri" data-do="cleanup"' + (ok ? '' : ' disabled') + '>Défausser</button></div>';
     }
     else h = '…';
-    pr.innerHTML = h;
-    { const rows = [...pr.children].filter(e => e.classList.contains('row')); if (rows.length) { const tx = document.createElement('div'); tx.className = 'ptx'; const bt = document.createElement('div'); bt.className = 'pbtn'; [...pr.childNodes].forEach(n => (rows.includes(n) ? bt : tx).appendChild(n)); pr.append(tx, bt); } }
+    pr.innerHTML = h; pr.classList.toggle('choosing', !!(ch && ch.p === me) || !!ASKM); renderPick(ch && ch.p === me && ch.kind === 'pick' ? ch : null);
+    { const rows = [...pr.children].filter(e => e.classList.contains('row')); if (rows.length) { const tx = document.createElement('div'); tx.className = 'ptx'; const bt = document.createElement('div'); bt.className = 'pbtn'; [...pr.childNodes].forEach(n => (rows.includes(n) ? bt : tx).appendChild(n)); pr.append(tx, bt); } const q = pr.querySelector('.qks'); if (q) pr.prepend(q); }
+    // Téléphone : hauteur de la consigne, et main remontée quand les cartes à choisir y sont
+    document.documentElement.style.setProperty('--prh', pr.offsetHeight + 'px'); $('game').classList.toggle('tgh', !!(ch && ch.p === me && ch.kind === 'flt' && P && (P.hand.some(isTarget) || (HV === 'R' && P.reserve.some(isTarget)))));
   }
   function locate(id) {
     for (let p = 0; p < V.players.length; p++) {
@@ -686,16 +678,25 @@
     }
     return null;
   }
-  function supTxt(d) { const t = String((LANG === 'en' ? d.ee : d.e) || '').replace(/#/g, '').replace(/^.*?\{D\}\s*:\s*/i, '').replace(/\s*\([^)]*\)\s*$/, '').trim(); return t || 'capacité de Soutien'; }
-  // Petit bouton ▶ sur la carte sélectionnée quand elle a une capacité activable (Soutien en réserve, {T} du héros)
+  // Texte d'une capacité activable, dans la langue choisie : « ⟳ : Je gagne 2 compteurs Kélon. »
+  function quickTxt(q) { const c = card(q.id); if (!c) return ''; const r = c.tok ? '__' + c.tok.n : c.ref; return q.given ? (LANG === 'en' ? q.given : 'Piochez une carte, puis mettez une carte de votre main en Réserve.') : LG.ciText({ r, s: q.s, i: q.i }, LANG === 'en').replace(/^\[\[[^\]]+\]\][,:]?\s*/, '').replace(q.q === 'sup' ? /^\{D\}\s*:\s*/ : /^$/, ''); }
+  const quickAct1 = q => JSON.stringify({ type: 'tap', id: q.id, i: q.i, s: q.s });
+  // Capacités de la carte sélectionnée ({T}, {D}, compteurs…) : un bouton chacune, avec sa phrase
+  function quickBtns() {
+    if (!sel || !card(sel)) return ''; const L = locate(sel); if (!L || L.p !== me) return ''; const Q = E.quicks(V, me, sel, DB); if (!Q.length) return '';
+    return '<div class="qks" data-noi18n>' + Q.map(q => '<button class="qkb" data-act=\'' + esc(quickAct1(q)) + '\'' + (q.err ? ' disabled title="' + esc(LANG === 'en' ? LG.tr(q.err) : q.err) + '"' : '') + '><b>▶</b><span>' + LG.rich(quickTxt(q)) + (q.err ? ' <em>' + esc(LANG === 'en' ? LG.tr(q.err) : q.err) + '</em>' : '') + '</span></button>').join('') + '</div>';
+  }
+  // Petit bouton ▶ sur la carte sélectionnée quand elle a une capacité à activer
   function quickAct() {
     document.querySelectorAll('.qact').forEach(x => x.remove());
-    if (!sel || !V) return; const c = card(sel), d = c && DB[c.ref], L = c && locate(sel); if (!d || !L || L.p !== me) return;
-    let act = null, tip = '';
-    if (L.z === 'reserve' && !c.ex) { const sb = E.supportBody(d); if (sb) { act = { type: 'support', id: sel }; tip = 'Activer : me défausser → ' + supTxt(d); } }
-    else if (L.z === 'hero' && !c.ex && /\{T\}\s*[,:]/i.test(d.xe || '')) { act = { type: 'heroT' }; tip = 'Activer la capacité du héros'; }
-    if (!act) return;
-    document.querySelectorAll('.c[data-id="' + sel + '"]').forEach(el => { const b = document.createElement('button'); b.className = 'qact'; b.title = tip; b.textContent = '▶'; b.dataset.act = JSON.stringify(act); el.appendChild(b); });
+    if (!sel || !V || !myTurn()) return; const L = card(sel) && locate(sel); if (!L || L.p !== me) return;
+    const Q = E.quicks(V, me, sel, DB).filter(q => !q.err); if (Q.length !== 1) return;
+    document.querySelectorAll('.c[data-id="' + sel + '"]').forEach(el => { const b = document.createElement('button'); b.className = 'qact'; b.title = quickTxt(Q[0]).replace(/[\[\]{}]/g, ''); b.textContent = '▶'; b.dataset.act = quickAct1(Q[0]); el.appendChild(b); });
+  }
+  // Cartes révélées parmi lesquelles choisir : montrées en grand au-dessus de la table
+  function renderPick(ch) {
+    let b = $('pickBox'); if (!ch) { if (b) b.remove(); return; } if (!b) { b = document.createElement('div'); b.id = 'pickBox'; $('game').appendChild(b); }
+    const ids = ch.ids || [], can = new Set(ch.can || ids); const n = ids.length, co = n <= 4 ? 2 : 3; b.style.setProperty('--n', Math.max(3, n)); b.style.setProperty('--co', co); b.style.setProperty('--ro', Math.max(1, Math.ceil(n / co))); b.innerHTML = '<div class="pkc">' + ids.map(id => { const c = card(id); return c ? '<div class="c' + (can.has(id) ? ' tgt' : ' no') + '" data-id="' + esc(id) + '"' + (can.has(id) ? ' data-choose="' + esc(id) + '"' : '') + '>' + img(c) + '</div>' : ''; }).join('') + '</div>';
   }
   function renderSide() {
     const D = $('detail');
@@ -727,9 +728,6 @@
       if (isBody) { b('Jouer → Héros', { type: 'play', id: sel, e: 'H' }, 1); b('Jouer → Compagnon', { type: 'play', id: sel, e: 'C' }, 1); }
       else b('Jouer', { type: 'play', id: sel }, 1);
     }
-    if (mine && L.z === 'hero' && d && /\{T\}\s*[,:]/i.test(d.xe || '')) b('Activer la capacité {T} du héros' + (c.ex ? ' (déjà épuisé)' : ''), { type: 'heroT' }, 1);
-    if (mine && L.z === 'lm' && d && c.completed && /^\[\[Completed\]\]\s*,\s*\{T\}/i.test(d.ee || '')) b('Activer la capacité {T} de la Prouesse' + (c.ex ? ' (déjà épuisée)' : ''), { type: 'heroT', id: sel }, 1);
-    if (mine && L.z === 'reserve' && d) { const sb = E.supportBody(d); if (sb) b('Me défausser : ' + supTxt(d) + (sb.auto ? '' : ' (effet manuel)'), { type: 'support', id: sel }, 1); }
     if (mine && L.z === 'hand') { b('Mettre en mana', { type: 'toMana', id: sel, free: !['SETUP_MANA', 'EXPAND'].includes(V.step) }); b('Vers la réserve', { type: 'move', id: sel, to: 'reserve' }); b('Défausser', { type: 'move', id: sel, to: 'discard' }); b('Sur le deck', { type: 'move', id: sel, to: 'deck', top: true }); b('Sous le deck', { type: 'move', id: sel, to: 'deck' }); }
     if (L.z === 'exp') { b('+1 boost', { type: 'boost', id: sel, n: 1 }); b('−1 boost', { type: 'boost', id: sel, n: -1 }); b('Fugace', { type: 'flag', id: sel, f: 'fleeting' }); b('Ancré', { type: 'flag', id: sel, f: 'anchored' }); b('Endormi', { type: 'flag', id: sel, f: 'asleep' }); b('Épuisé', { type: 'flag', id: sel, f: 'ex' }); b('Autre expédition', { type: 'move', id: sel, to: 'exp', e: L.e === 'H' ? 'C' : 'H' }); b('Vers la réserve', { type: 'move', id: sel, to: 'reserve' }); b('Vers la main', { type: 'move', id: sel, to: 'hand' }); b('Défausser', { type: 'move', id: sel, to: 'discard' }); }
     if (L.z === 'reserve') { b('Épuiser / redresser', { type: 'flag', id: sel, f: 'ex' }); b('Défausser', { type: 'move', id: sel, to: 'discard' }); b('Vers la main', { type: 'move', id: sel, to: 'hand' }); }
@@ -737,18 +735,19 @@
     if (L.z === 'discard') { b('Vers la main', { type: 'move', id: sel, to: 'hand' }); b('Vers la réserve', { type: 'move', id: sel, to: 'reserve' }); b('Sur le deck', { type: 'move', id: sel, to: 'deck', top: true }); }
     if (L.z === 'hero' && mine) b('Épuiser / redresser', { type: 'flag', id: sel, f: 'ex' });
     const info = d ? '<p class="small" style="margin:6px 0"><b>' + esc(NM(d)) + '</b> · coût ' + esc(String(d.c ?? '').replace(/#/g, '')) + ' / ' + esc(String(d.rc ?? '').replace(/#/g, '')) + (mine ? '' : ' · <i>carte adverse</i>') + '</p>' : '<p class="small"><b>Jeton ' + esc(tokName(c.tok.n)) + '</b></p>';
-    D.innerHTML = '<div class="detimg">' + (c.tok ? img(c) : '<img alt="" src="' + IMG(c.ref, 1) + '">') + '</div>' + (A.length ? '<div class="acts" style="margin-top:6px">' + A.join('') + '</div>' : '');
+    D.innerHTML = '<div class="detimg">' + (c.tok ? img(c) : d && d.sig ? sigCard(d, 1) : '<img alt="" src="' + IMG(c.ref, 1) + '">') + '</div>' + (A.length ? '<div class="acts" style="margin-top:6px">' + A.join('') + '</div>' : '');
     $('cardActs').innerHTML = A2.join(''); $('costSlot').innerHTML = costBox;
   }
 
   function playable(id) { const P = V && V.players[me]; return !!(P && V.step === 'AFTERNOON' && V.turn === me && (P.hand.includes(id) || P.reserve.includes(id))); }
-  function playTo(id, zone) {
-    const c = card(id), d = c && DB[c.ref]; if (!d) return;
+  let ASKM = null;   // { id, e, M } : carte lâchée sur la table qui peut se jouer de plusieurs façons (Repérage, Temple, coût réduit)
+  function playTo(id, zone, mode) {
+    const c = card(id), d = c && DB[c.ref]; if (!d) return; ASKM = null;
     if (!playable(id)) { flash(V.step === 'AFTERNOON' ? 'Ce n’est pas ton tour.' : 'On joue les cartes l’après-midi.'); return; }
-    const body = d.t === 'CHARACTER' || d.t === 'EXPEDITION_PERMANENT';
-    const a = { type: 'play', id };
+    const body = d.t === 'CHARACTER' || d.t === 'EXPEDITION_PERMANENT', a = { type: 'play', id };
     if (body) a.e = zone === 'C' ? 'C' : 'H';
     const ci = $('costIn'); if (ci && sel === id) { const v = parseInt(ci.value, 10); if (Number.isFinite(v)) a.cost = v; }
+    if (a.cost == null) { const M = E.modes(V, me, id, DB).filter(m => !m.err); if (mode != null) a.m = mode; else if (M.length > 1) { ASKM = { id, e: a.e, M }; sel = id; render(); return; } else if (M.length === 1 && M[0].m) a.m = M[0].m; }
     sel = null; dispatch(a);
   }
   function bindDrag() {
@@ -776,7 +775,7 @@
   }
   const zoomEl = document.createElement('div'); zoomEl.id = 'zoomCard'; document.body.appendChild(zoomEl);
   function zoomHtml(x) { if (x.tok) { const r = tokRef(x.tok.n); return r ? '<img alt="" style="width:100%;display:block;border-radius:14px" src="img/tok/' + r + '_' + LANG + '.webp">' : '<div class="tokz"><b>' + esc(tokName(x.tok.n)) + '</b>' + (x.tok.p ? '<span>' + x.tok.p.join(' / ') + '</span>' : '') + '</div>'; }
-    const d = DB[x.ref] || {}; if (!d.u) return '<img alt="" src="' + IMG(x.ref, 1) + '">';
+    const d = DB[x.ref] || {}; if (d.sig) return sigCard(d, 1); if (!d.u) return '<img alt="" src="' + IMG(x.ref, 1) + '">';
     return '<span class="uqw"><img alt="" style="width:100%;display:block;border-radius:14px" src="img/' + LANG + '-hd/' + encodeURIComponent(uqBase(AltUniques.familyOf(x.ref), d.f, DB)) + '.webp">' + uqOverlay(d) + '</span>'; }
   function hideZoom() { if (zoomEl.classList.contains('selz')) return; zoomEl.style.display = 'none'; }
   const MOB = () => matchMedia('(max-width:900px)').matches;
@@ -824,11 +823,13 @@
       // Téléphone : toucher ailleurs que la carte agrandie (choix du mana / défausse) referme l'aperçu
       if (PEEK) { const c = t.closest && t.closest('.c[data-id]'); if (!c || c.dataset.id !== PEEK) { PEEK = null; selPreview(); } }
       const actB = t.closest('[data-act]');
-      if (actB) { let a; try { a = JSON.parse(actB.dataset.act); } catch (x) { return; } if (a.type === 'play') { const v = parseInt(($('costIn') || {}).value, 10); if (Number.isFinite(v)) a.cost = v; } dispatch(a); if (a.type === 'play' || a.type === 'toMana' || (a.type === 'move')) sel = null; return; }
+      if (actB) { let a; try { a = JSON.parse(actB.dataset.act); } catch (x) { return; } if (a.type === 'play') { playTo(a.id, a.e); return; } if (a.type === 'toMana' || a.type === 'move') sel = null; dispatch(a); return; }
+      const mdB = t.closest('[data-mode]'); if (mdB) { const q = ASKM; ASKM = null; if (!q || mdB.dataset.mode === 'no') { sel = null; render(); return; } playTo(q.id, q.e, mdB.dataset.mode); return; }
       const dsc = t.closest('[data-disc]');
       if (dsc && (MOB() || !t.closest('.c[data-id]'))) { sideView = 'discard'; renderSide(); if (MOB()) document.body.classList.add('sideopen'); return; }
       const chB = t.closest('[data-choose]');
-      if (chB) { const v = chB.dataset.choose; dispatch({ type: 'choose', target: v === 'none' ? null : v }); return; }
+      if (chB) { const v = chB.dataset.choose; sel = null; dispatch({ type: 'choose', target: v === 'none' ? null : v }); return; }
+      if (t.closest('#pickBox')) return;
       const doB = t.closest('[data-do]');
       if (doB) {
         const k = doB.dataset.do;
@@ -867,7 +868,8 @@
       const ce = t.closest('.c[data-id]');
       if (ce && V) {
         const id = ce.dataset.id, L = locate(id);
-        if (isTarget(id)) { dispatch({ type: 'choose', target: id }); return; }
+        if (isTarget(id)) { sel = null; dispatch({ type: 'choose', target: id }); return; }
+        if (ASKM && ASKM.id !== id) ASKM = null;
         if ((V.step === 'SETUP_MANA' || V.step === 'EXPAND') && L && L.p === me && L.z === 'hand' && !V.ready[me]) {
           const lim = V.step === 'SETUP_MANA' ? 3 - V.players[me].mana.length : 1;
           if (pick.has(id)) { pick.delete(id); PEEK = null; } else { if (lim === 1) pick.clear(); if (pick.size < lim) pick.add(id); PEEK = id; }
