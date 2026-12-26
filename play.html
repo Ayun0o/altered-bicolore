@@ -213,8 +213,17 @@ button.mini{min-height:24px;padding:0 7px;font-size:11px}
 .log .lg.dice{background:#2c2a22;color:#f3e7c4}
 .log .lgc{color:#ffe0a0;font-weight:600;cursor:pointer;border-bottom:1px dotted #ffe0a088}.log .lgc:hover{color:#fff}
 #lgBig{position:fixed;inset:0;z-index:95;display:grid;place-items:center;background:#05070ecc;cursor:pointer}#lgBig>div{position:relative;width:min(78vw,360px,calc((100dvh - 90px)/1.395));animation:lgbig .16s ease-out}#lgBig img{width:100%;display:block;border-radius:14px}@keyframes lgbig{from{transform:scale(.92);opacity:0}}
-.c .kwg{position:absolute;right:-5px;bottom:25%;display:flex;flex-direction:column;align-items:flex-end;gap:1px;pointer-events:none;z-index:3}.c .kwg b{font:700 10px/1.3 Inter,sans-serif;padding:0 6px;border-radius:6px;background:#0f3b35;color:#d3fff4;box-shadow:0 0 0 1px #49c9ad,0 2px 5px #000a;white-space:nowrap}.cards.tight .c .kwg{align-items:flex-start;left:-2px;right:auto;top:1px;bottom:auto}.cards.tight .c .kwg span{display:none}.cards.tight .c .kwg b::before{content:attr(data-s)}@media(max-width:900px){.c .kwg b{font-size:8.5px;padding:0 4px;letter-spacing:-.01em}.cards.tight .c .kwg b{padding:0 3px}}
-#zoomCard .zkw{position:absolute;left:4%;right:4%;bottom:3%;display:grid;gap:4px;padding:8px 10px;border-radius:10px;background:#0f3b35f5;box-shadow:0 0 0 1px #49c9ad;color:#dffaf3;font:500 14px/1.3 Inter,sans-serif}#zoomCard .zkw b{color:#fff}
+.c .kwg{position:absolute;right:-5px;bottom:25%;display:flex;flex-direction:column;align-items:flex-end;gap:1px;pointer-events:none;z-index:3}.c .kwg b{font:700 10px/1.3 Inter,sans-serif;padding:0 6px;border-radius:6px;background:#0f3b35;color:#d3fff4;box-shadow:0 0 0 1px #49c9ad,0 2px 5px #000a;white-space:nowrap}.cards.tight .c .kwg{align-items:flex-start;left:-2px;right:auto;top:1px;bottom:auto}.cards.tight .c .kwg span{display:none}.cards.tight .c .kwg b::before{content:attr(data-s)}.c .pwg b{background:#2b2110;color:#ffe3a0;box-shadow:0 0 0 1px #e8c46a,0 2px 5px #000a}@media(max-width:900px){.c .kwg b{font-size:8.5px;padding:0 4px;letter-spacing:-.01em}.cards.tight .c .kwg b{padding:0 3px}}
+.clk{display:block;font:700 12px/16px Inter,sans-serif;font-variant-numeric:tabular-nums;color:#ffffffb0;text-align:center;text-shadow:0 1px 3px #000}.clk.run{color:#ffe08a}.clk.low{color:#ff9d94}.clk.low.run{color:#fff;background:#c83a35;border-radius:7px;padding:0 6px;width:max-content;margin:0 auto}
+#game .ebo{font-size:17px;color:#ffe3a0}#game .ebo b{font-size:22px;margin-left:6px}
+#waitBox{position:absolute;inset:0;z-index:55;display:grid;place-items:center;padding:16px;background:radial-gradient(circle at 50% 35%,#1b2350f2,#060814f5 75%);color:#fff}#waitBox>div{width:min(400px,100%);display:grid;justify-items:center;gap:8px;text-align:center}#waitBox small{font-size:14px;color:#ffffffb8}.wcode{font:600 54px/1.1 Spectral,Georgia,serif;letter-spacing:.12em;margin-right:-.12em;color:#ffe3a0;text-shadow:0 2px 18px #f5c51855;user-select:all}#waitBox p{margin:0;font-size:16px;line-height:1.4}#waitBox .wfmt{color:#ffe3a0;font-size:15px}.wbt{display:flex;gap:10px;width:100%;margin-top:10px}.wbt button{flex:1;min-height:50px;border-radius:12px;font-size:16px}#waitBox .wq{border:0;background:none;color:#ffffffb8;min-height:44px}
+@media(max-width:700px){#waitBox{position:fixed;align-items:end;padding-bottom:calc(20px + env(safe-area-inset-bottom))}.wcode{font-size:62px}}
+body:has(#waitBox) #sideTab{display:none}
+body:has(.slh) #toast{bottom:calc(76px + env(safe-area-inset-bottom));left:50%}
+.hfmt[hidden]{display:none!important}
+#bSeek.on{background:#ffffff14;color:var(--ink);border-color:var(--line)}.spin{display:inline-block;width:13px;height:13px;border:2px solid #ffffff40;border-top-color:#ffe08a;border-radius:50%;vertical-align:-2px;margin-right:4px;animation:spn 1.1s linear infinite}@keyframes spn{to{transform:rotate(360deg)}}
+.acok{color:#6fd39a;white-space:nowrap}.acko{color:#f0c36a}
+#zoomCard .zkw{position:absolute;left:4%;right:4%;bottom:3%;display:grid;gap:4px;padding:8px 10px;border-radius:10px;background:#0f3b35f5;box-shadow:0 0 0 1px #49c9ad;color:#dffaf3;font:500 14px/1.3 Inter,sans-serif}#zoomCard .zkw b{color:#fff}#zoomCard .zpw{bottom:auto;top:16.5%;background:#2b2110ee;box-shadow:0 0 0 1px #e8c46a;color:#fff3d2}#zoomCard .zpw b{color:#ffe3a0}
 .log .who-me{color:#3fd6e8}.log .who-op{color:#ff6a5e}
 
 /* Mana : 3 étincelles fixes qui scintillent doucement (plus de rotation) */
@@ -619,6 +628,39 @@ body[data-mood=noon] #adv::before,body[data-mood=noon] #adv::after{box-shadow:0 
 .rgfoet small{font-size:12px;letter-spacing:.04em;color:#ffffffb8}.rgfoet b{font-size:20px;line-height:1.15;font-family:Spectral,Georgia,serif}.rgfoet i{font-style:normal;font-weight:700;font-size:13px;color:color-mix(in srgb,var(--fc) 45%,#fff)}
 .rgfoec{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}.rgfoec em{font-style:normal;font-size:12px;font-weight:600;padding:2px 8px;border-radius:9px;background:#ffffff1c;color:#fff}
 .rgfoe.mini{border-color:#c9b26a;box-shadow:0 0 0 2px #c9b26a44,0 8px 24px #0007}.rgfoe.mini small{color:#f0d68a}.rgfoe.boss{border-color:#f5c518;box-shadow:0 0 0 2px #f5c51855,0 0 26px #f5c51833}.rgfoe.boss small{color:#f5c518}
+/* Le chemin */
+.rgmap{position:relative;height:172px;margin:4px 0 10px}.rgmap.sm{height:84px;margin:6px 0 4px}.rgmap svg{position:absolute;inset:0;width:100%;height:100%}.rgmap line{stroke:#ffffff38;stroke-width:1.5;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}.rgmap line.g{stroke:#5fd39a;stroke-width:2.4;stroke-dasharray:none}.rgmap line.o{stroke:#f5cf6b;stroke-width:2.4;stroke-dasharray:none}
+.rgmap i{position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:14px;line-height:1;background:#0c1130;border:2px solid #ffffff3a;color:#ddd}.rgmap.sm i{width:20px;height:20px;font-size:10px;border-width:1.5px}
+.rgmap i.km{border-color:#b08cff}.rgmap i.kb{border-color:#e0546a;width:34px;height:34px;font-size:17px}.rgmap.sm i.kb{width:24px;height:24px;font-size:12px}.rgmap i.d{background:#2e6b4e;border-color:#5fd39a;color:#fff}.rgmap i.o{border-color:#f5cf6b;box-shadow:0 0 0 3px #e8c46a55,0 0 18px #e8c46aaa;width:34px;height:34px;font-size:17px}.rgmap.sm i.o{width:24px;height:24px;font-size:12px;box-shadow:0 0 0 2px #e8c46a55,0 0 10px #e8c46aaa}.rgmap i.x{opacity:.3}.rgmap i.l{background:#6b2434;border-color:#e0546a;color:#fff}
+.rgmap i[data-rg]{cursor:pointer}.rgmap i[data-rg]::after{content:"";position:absolute;inset:-9px;border-radius:50%}.rgmap i.o.on{background:#f5cf6b;color:#2a1c00;box-shadow:0 0 0 4px #e8c46a88,0 0 24px #e8c46a}
+/* Deux routes */
+.rgopt{display:grid;gap:9px}#rogue .rgopb{--fc:#b98a3a;display:grid;grid-template-columns:86px minmax(0,1fr);padding:0;border-radius:14px;overflow:hidden;border:1.5px solid var(--fc);background:linear-gradient(100deg,color-mix(in srgb,var(--fc) 34%,#0d1020),#0d1020 75%);min-height:92px;text-align:left;font:inherit;font-weight:400;white-space:normal;transition:box-shadow .18s ease,border-color .18s ease}
+.rgopb .a{align-self:stretch;background:center 33%/200% no-repeat;-webkit-mask-image:linear-gradient(90deg,#000 65%,transparent);mask-image:linear-gradient(90deg,#000 65%,transparent)}.rgopb .ic{display:grid;place-items:center;font-size:38px}
+.rgopb .t{padding:9px 12px 9px 6px;display:grid;align-content:center;gap:2px;color:#fff;min-width:0}.rgopb .t small{font-size:12px;color:#ffffffb8}.rgopb .t b{font:600 17px/1.15 Spectral,Georgia,serif}.rgopb .t em{font-style:normal;font-size:13px;font-weight:600;color:#ffe3a0}
+#rogue .rgopb:hover{border-color:#e8c46a;background:linear-gradient(100deg,color-mix(in srgb,var(--fc) 34%,#0d1020),#0d1020 75%)}#rogue .rgopb.on{border-color:#f5cf6b;box-shadow:0 0 0 2px #f5cf6b,0 0 20px #e8c46a77}
+.rgpwr{grid-column:1/-1;margin:0;padding:9px 13px;border-top:1px solid #f5c51844;background:#00000038;color:#fff;font-size:14px;line-height:1.35}#rogue .rgbox .rgpwr{color:#fff;margin:0}.rgpwr b{color:#ffe3a0}
+.rgnx{font-size:13.5px;color:#ffe3a0!important}.rghp{margin-left:auto;font-size:20px;color:#e0546a}#rogue .rgbli{min-height:0;padding:1px 8px;border-radius:12px;font-size:14px;line-height:1.5;background:#ffffff14;border-color:#e8c46a66}
+/* Bénédictions, atelier, refuge, rencontres : de gros choix à lire puis à toucher */
+#rogue .rgask{margin:14px 0 12px;font-size:16px}.rgbls{display:grid;gap:9px}#rogue .rgbls>*{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:center;text-align:left;padding:10px 12px;border-radius:14px;background:linear-gradient(100deg,#3a3017,#14172b 80%);border:1.5px solid #c9a24a;color:#fff;min-height:92px;font-weight:400;white-space:normal}
+#rogue .rgbls>*>span:only-child{grid-column:1/-1;padding-left:4px}.rgbls>*>span:first-child:not(:only-child){font-size:34px;text-align:center}.rgbls b{font:600 18px/1.2 Spectral,Georgia,serif;display:block;color:#ffe3a0}.rgbls small{display:block;font-size:14px;line-height:1.35;color:#ffffffd9}.rgbls em{display:inline-block;margin-top:5px;font-style:normal;font-size:12px;font-weight:600;padding:1px 8px;border-radius:9px;background:#b08cff33;color:#dccbff}
+#rogue .rgbls>button:hover:not(:disabled){background:linear-gradient(100deg,#4a3d1c,#1b1f3a 80%);border-color:#f5cf6b}#rogue .rgbls>button:disabled{opacity:.55;border-color:#ffffff2a;background:#14172b}#rogue .rgbls.ro>*{min-height:0;padding:7px 12px;border-color:#ffffff24;background:#14172b}#rogue .rgbls.ro b{font-size:16px}#rogue .rgbls.ro>*>span:first-child{font-size:26px}
+.rgevh{position:relative;height:190px;margin:10px 0 0;border-radius:14px;overflow:hidden;border:1.5px solid #c9a24a}.rgevh span{position:absolute;inset:0;background:75.5% 25%/129% no-repeat #222}.rgevh b{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 8px;font:600 22px/1.1 Spectral,Georgia,serif;color:#fff;background:linear-gradient(0deg,#0a0e2af2,#0a0e2a00);text-shadow:0 2px 8px #000}
+.rgflip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}#rogue .rgflip button{padding:0;border:0;background:none;display:block;border-radius:10px;opacity:1;min-height:0}.rgflip .rgc{max-width:none}.rgback{display:block;aspect-ratio:744/1039;border-radius:9px;background:center/cover url(img/ui/scan/cardback.webp);transition:transform .18s ease,box-shadow .18s ease}#rogue .rgflip button:not(:disabled):hover .rgback{transform:translateY(-4px);box-shadow:0 0 0 2px #f5cf6b,0 8px 22px #000a}.rgflip.open button{animation:rgflp .5s ease-out both}.rgflip.open button:not(.got){filter:brightness(.5) saturate(.6)}#rogue .rgflip.open .got{box-shadow:0 0 0 3px #f5cf6b,0 0 26px #e8c46a99}@keyframes rgflp{from{transform:rotateY(90deg)}}
+.rgsaid{display:grid;justify-items:center;text-align:center;gap:6px;padding:34px 10px 26px}.rgsaid>span{font-size:58px;line-height:1.1}.rgsaid b{font:600 24px/1.2 Spectral,Georgia,serif;color:#ffe3a0}#rogue .rgsaid p{margin:0;font-size:16px}
+#rogue .rgsel{padding-bottom:70px}.rgsel .rgitem{cursor:pointer;border-radius:10px;transition:transform .15s ease}.rgsel .rgitem.on{transform:scale(.95)}.rgsel .rgitem.on .rgc{box-shadow:0 0 0 3px #f5cf6b,0 0 20px #e8c46a99;border-radius:9px}.rgpk{position:absolute;top:-7px;left:-5px;min-width:28px;height:28px;padding:0 6px;border-radius:14px;display:grid;place-items:center;background:#f5cf6b;color:#2a1c00;font-weight:800;font-size:15px;box-shadow:0 2px 8px #000a}
+/* Scellé */
+#rogue .slhr{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}#rogue .slhr button{padding:0;border:2px solid transparent;border-radius:10px;background:none;min-height:0;overflow:hidden;opacity:.72}#rogue .slhr button:hover{background:none;opacity:1}#rogue .slhr button[aria-pressed=true]{opacity:1;border-color:#f5cf6b;box-shadow:0 0 0 2px #f5cf6b,0 0 20px #e8c46a88}.slhr .rgc{max-width:none}#rogue .rgbox .slt{margin:10px 0 0;font-size:14.5px}#rogue .slt b{color:#ffe3a0}
+.slbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.slbar .rgseg{margin:0}.slf{display:flex;gap:5px;margin-left:auto}#rogue .slf button{min-height:32px;min-width:34px;padding:2px 7px;border-radius:9px;font-size:13px;font-weight:700;background:color-mix(in srgb,var(--fc) 30%,#0d1130);border:1.5px solid color-mix(in srgb,var(--fc) 60%,#0d1130)}#rogue .slf button.in{box-shadow:0 0 0 1.5px #ffe3a0}#rogue .slf button[aria-pressed=true]{background:var(--fc);border-color:#fff}
+.sld{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--fc);margin-right:7px}.slg .rgitem{cursor:pointer}#rogue .slb{position:absolute;right:4px;bottom:6px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:700;line-height:1;background:#0b1026e6;color:#ffe3a0;border:1.5px solid #e8c46a}.slw{flex:1;min-width:0;color:#ffe3a0;font-size:14px;line-height:1.3;align-self:stretch;display:flex;align-items:center;padding:8px 12px;border-radius:10px;background:#1a1530f2;border:1px solid #e8c46a66;text-shadow:0 1px 4px #000}
+@media(max-width:600px){#rogue .slhr{gap:5px}#rogue .slhr button{border-radius:7px}.slf{margin:0;width:100%}#rogue .slf button{flex:1;padding:2px 0}#rogue .slg{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.rgpts{font:600 34px/1.1 Spectral,Georgia,serif!important;color:#ffe3a0!important}.rgpts b{font-size:46px}
+#rogue .rgday{--fc:#b98a3a;display:grid;grid-template-columns:86px minmax(0,1fr);width:100%;margin:0 0 12px;padding:0;border-radius:14px;overflow:hidden;border:1.5px solid #e8c46a;background:linear-gradient(100deg,color-mix(in srgb,var(--fc) 40%,#0d1020),#0d1020 80%);min-height:84px;text-align:left;font:inherit;color:#fff;white-space:normal}#rogue .rgday:hover{background:linear-gradient(100deg,color-mix(in srgb,var(--fc) 52%,#0d1020),#141a34 80%)}.rgday .a{align-self:stretch;background:center 33%/200% no-repeat;-webkit-mask-image:linear-gradient(90deg,#000 65%,transparent);mask-image:linear-gradient(90deg,#000 65%,transparent)}.rgday .t{padding:9px 12px 9px 6px;display:grid;align-content:center;gap:2px}.rgday small{font-size:12px;color:#ffffffb8}.rgday b{font:600 18px/1.15 Spectral,Georgia,serif;color:#ffe3a0}.rgday em{font-style:normal;font-size:13px}
+.rgfoe.day{border-color:#e8c46a}.rgfoe.day .rgfoea{min-height:104px}.rgseg{margin-left:auto;display:flex;gap:4px}#rogue .rgseg button{min-height:34px;padding:3px 11px;font-size:13px;border-radius:10px}#rogue .rgseg button[aria-pressed=true],#rogue .rgseg button[aria-pressed=true]:hover{background:#e8c46a;border-color:#e8c46a;color:#1b1405}
+#rogue .rgrank{margin-top:8px;font-size:14.5px}#rogue .rgrank td{padding:6px 6px}#rogue .rgrank td:nth-child(2),#rogue .rgrank th:nth-child(2){text-align:left;overflow-wrap:anywhere}#rogue .rgrank tr.me td{background:#e8c46a26;color:#ffe3a0}#rogue .rgrank tr.gap td{border:0;padding:0;color:#ffffff80}
+#rogue .rgtodo{display:flex;align-items:center;gap:12px;border-color:#e8c46a}.rgtodo span{flex:1}.rgtodo b{display:block;font:600 20px/1.2 Spectral,Georgia,serif;color:#ffe3a0}.rgtodo small{font-size:13.5px;color:#ffffffd0}
+@media(max-width:600px){#rogue .rgsel{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:601px){.rgevh{width:min(460px,100%);height:270px;margin-inline:auto}#rogue .rgask{text-align:center}.rgbls{max-width:620px;margin-inline:auto}.rgflip{max-width:560px;margin:14px auto 0}#rogue .rgopt{grid-template-columns:1fr 1fr;margin-bottom:14px}.rgsaid+.rgmain,.rgflip+.rgmain{justify-content:center;margin-top:12px}}
+@media(max-width:600px) and (max-height:690px){.rgevh{height:164px}}
 .rgn{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);font-weight:700;font-size:14px;opacity:.6}
 .rgn.done{background:#3c8a4a;border-color:#3c8a4a;color:#fff;opacity:1}.rgn.cur{border-color:#f5c518;color:#f5c518;opacity:1;box-shadow:0 0 10px #f5c51866}.rgn.boss{width:40px;height:40px}.rgn.mini{border-color:#c9a227}
 .rgstats{width:100%;border-collapse:collapse;font-size:13px}.rgstats th,.rgstats td{padding:4px 6px;text-align:center;border-bottom:1px solid var(--line)}.rgstats td:first-child,.rgstats th:first-child{text-align:left}
@@ -710,7 +752,7 @@ body.rgon{background:radial-gradient(ellipse at 18% 0%,color-mix(in srgb,var(--r
 #rogue .rgbox{background:color-mix(in srgb,#141a3a 82%,transparent);border:1px solid #ffffff1f;box-shadow:0 8px 30px #0006;backdrop-filter:blur(6px);color:#e9e6f2}
 #rogue .note,#rogue .small{color:#b9b5cf}
 #rogue button{background:#ffffff12;color:#eee;border-color:#ffffff30}#rogue button:hover:not(:disabled){background:#ffffff22}
-#rogue button.pri{background:linear-gradient(180deg,#e8c46a,#c99a35);color:#1b1405;border-color:#e8c46a;font-weight:700}
+#rogue button.pri{background:linear-gradient(180deg,#e8c46a,#c99a35);color:#1b1405;border-color:#e8c46a;font-weight:700}#rogue button.pri:hover:not(:disabled){background:linear-gradient(180deg,#f4d584,#d9aa43)}
 #rogue .rgoffer{background:#0c1130;border-color:#ffffff24}#rogue .rgoffer:hover{border-color:#e8c46a;box-shadow:0 0 0 1px #e8c46a,0 6px 20px #e8c46a33}
 .rgtrack{position:relative;display:flex;justify-content:space-between;align-items:center;gap:4px;margin:16px 2px;flex-wrap:nowrap;padding:8px 0}
 .rgtrack .rgline{position:absolute;left:16px;right:16px;top:50%;border-top:2px dashed #ffffff33}
@@ -1109,6 +1151,7 @@ body.rgon{overflow-x:clip}
 #rogue .rgbar{background:none;pointer-events:none}
 #rogue .rgbar button{pointer-events:auto;background:#1d2552;border-color:#ffffff38;box-shadow:0 4px 14px #0007}
 #rogue .rgbar button:hover:not(:disabled){background:#2a3470}
+#rogue .rgbar button.pri{background:linear-gradient(180deg,#f3d27a,#cf9f3b);border-color:#f5dc94;color:#2a1c00}#rogue .rgbar button.pri:hover:not(:disabled){background:linear-gradient(180deg,#f9dd90,#dbac47)}#rogue .rgbar button.pri:disabled{opacity:1;background:#3a3420;color:#ffffff80;border-color:#ffffff2a}
 #rogue .rgbg{background-position:center 34%}
 /* Factions : trois par ligne, illustration fondue sans couture */
 #rogue .rgfac{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -1155,18 +1198,25 @@ body.rgon{overflow-x:clip}
 <label><span class="lbl">Ton pseudo</span><input id="pname" maxlength="24" style="width:100%" placeholder="Facultatif (sinon Joueur 1 / Joueur 2)"></label>
 </div>
 <div class="box">
+<button id="bSeek" class="pri" type="button" style="width:100%" data-noi18n>🔍 Trouver un adversaire</button>
+<p class="note" id="seekTx" data-noi18n></p>
+</div>
+<div class="box">
 <h2 class="lh2">Jouer contre un ami</h2>
 <span class="lbl">Rejoindre avec le code reçu</span>
 <div class="row"><input id="jcode" placeholder="Ex. K7P2QX" maxlength="6" style="text-transform:uppercase;flex:1;min-width:0"><button class="pri" id="bJoin">Rejoindre</button></div>
 <span class="lbl" style="margin-top:14px">Ou créer une partie</span>
-<label class="hfmt"><span>Format imposé</span><select id="hostFmt"><option value="">Libre (aucune restriction)</option><option value="std">Standard</option><option value="bi">Bicolore</option><option value="nuc">Sans unique</option><option value="sgl">Singleton</option></select></label>
+<label class="hfmt"><span>Format imposé</span><select id="hostFmt"><option value="">Libre (aucune restriction)</option><option value="std">Standard</option><option value="bi">Bicolore</option><option value="nuc">Sans unique</option><option value="sgl">Singleton</option><option value="seal">Scellé : six boosters chacun</option></select></label>
+<label class="hfmt" id="sealRow" hidden><span>Boosters</span><select id="sealSet"><option value="">Six extensions au hasard</option><option value="CORE">Au-delà des portes</option><option value="ALIZE">Épreuve du froid</option><option value="BISE">Murmures du labyrinthe</option><option value="CYCLONE">Odyssée céleste</option><option value="DUSTER">Graines d'unité</option><option value="EOLE">Racines de la corruption</option><option value="FUGUE">Neverending Journey</option></select></label>
+<label class="hfmt"><span>Minuteur</span><select id="hostClk"><option value="0">Aucun</option><option value="15">15 min chacun</option><option value="25">25 min chacun</option><option value="40">40 min chacun</option></select></label>
+<label class="hfmt"><span>Manches</span><select id="hostBo"><option value="1">Une seule</option><option value="3">Meilleur des trois</option></select></label>
 <button class="pri" id="bHost" style="width:100%">Créer une partie</button>
 <p class="note">Tu obtiens un code à envoyer à ton adversaire. La partie utilise le deck choisi au centre.</p>
 <p id="lobbyMsg" class="note"></p>
 </div>
 <button id="bSolo2" style="width:100%;margin-top:-4px">▶ Lancer une partie d'essai</button>
 <button id="bTuto" style="width:100%;margin-top:6px">🎓 Tutoriel : apprendre à jouer</button>
-<div class="row" style="margin-top:6px;gap:6px;flex-wrap:nowrap"><button data-rg="open" style="flex:1;min-width:0">🗡️ Aventure <span class="beta">bêta</span></button><button id="rgHelp" class="helpq" type="button" title="Règles de l’Aventure" aria-label="Règles de l’Aventure">?</button></div>
+<div class="row" style="margin-top:6px;gap:6px;flex-wrap:nowrap"><button data-rg="open" style="flex:1;min-width:0">🗡️ Aventure <span class="beta">bêta</span></button><button id="rgHelp" class="helpq" type="button" title="Règles de l’Aventure" aria-label="Règles de l’Aventure">?</button></div><button data-rg="day" style="width:100%;margin-top:6px">☀️ Aventure du jour</button>
 <p class="note">Les effets des cartes s’appliquent tout seuls : quand un choix te revient, la table te le demande.</p>
 </div>
 <div class="lcol">
@@ -1220,18 +1270,20 @@ body.rgon{overflow-x:clip}
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/i18n.js?v=1798288046"></script>
+<script src="js/i18n.js?v=1798294899"></script>
 <script src="js/uniques.js?v=1798287067"></script>
-<script src="js/dlg.js?v=1798246416"></script>
-<script src="js/cloud.js?v=1798259866"></script>
+<script src="js/dlg.js?v=1798294899"></script>
+<script src="js/cloud.js?v=1798294899"></script><script src="js/sync.js?v=1798294899"></script>
 <script src="js/formats.js?v=1795801233"></script>
-<script src="js/engine.js?v=1798288046"></script>
+<script src="js/engine.js?v=1798294899"></script>
 <script src="js/ai.js?v=1798258252"></script>
-<script src="js/net.js?v=1798259395"></script>
-<script src="js/rogue.js?v=1798288046"></script>
-<script src="js/lang.js?v=1798288046"></script>
+<script src="js/net.js?v=1798294899"></script>
+<script src="js/voyage.js?v=1798294899"></script>
+<script src="js/rogue.js?v=1798294899"></script>
+<script src="js/sealed.js?v=1798294899"></script>
+<script src="js/lang.js?v=1798294899"></script>
 <script src="js/fx.js?v=1798260858"></script>
-<script src="js/play.js?v=1798288046"></script>
+<script src="js/play.js?v=1798294899"></script>
 <script>
 (function(){const b=document.body,t=document.getElementById('sideTab'),bg=document.getElementById('sideBg'),log=document.getElementById('log');
  t.onclick=()=>{b.classList.add('sideopen');t.classList.remove('new')};bg.onclick=()=>b.classList.remove('sideopen');
@@ -1299,17 +1351,25 @@ body.rgon{overflow-x:clip}
 <dialog id="rgHelpDlg" data-noi18n><div id="rgHelpBody"></div><div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" class="pri" data-rghclose>OK</button></div></dialog>
 <script>(()=>{const $=id=>document.getElementById(id);
 const EN=()=>{try{return localStorage.getItem('alt-bi-lang')==='en'}catch(e){return false}},L=(fr,en)=>EN()?en:fr;
-function html(){return '<h2 style="margin:0 0 8px">🗡️ '+L('Aventure : les règles','Adventure: the rules')+'</h2>'+
- '<p>'+L('Une course en solo contre l’ordinateur, avec un deck qui grandit au fil des combats.','A solo run against the computer, with a deck that grows from fight to fight.')+'</p><ol>'+
- '<li>'+L('<b>Choisis ta faction</b> : tu pars avec son deck de départ officiel.','<b>Choose your faction</b>: you start with its official starter deck.')+'</li>'+
- '<li>'+L('<b>10 combats</b> d’affilée, contre des decks de départ d’autres factions, de plus en plus améliorés (rares, vraies uniques) et joués de mieux en mieux. Personne n’a d’avantage de départ. Mini-boss ★ aux combats 4 et 7, <b>boss</b> 👑 au 10e.','<b>10 fights</b> in a row, against other factions’ starter decks, upgraded more and more (rares, real uniques) and better and better played. Nobody gets a head start. Mini-bosses ★ at fights 4 and 7, <b>boss</b> 👑 at the 10th.')+'</li>'+
- '<li>'+L('Après chaque victoire :','After each win:')+'<ul>'+
- '<li>'+L('<b>Draft</b> : choisis 1 carte parmi 3 de ta faction (de plus en plus de rares au fil des combats) et ajoute-la au deck, sans limite d’exemplaires. Tu peux aussi passer.','<b>Draft</b>: pick 1 card out of 3 from your faction (more and more rares as you go) and add it to your deck, with no copy limit. You can also skip.')+'</li>'+
- '<li>'+L('<b>Amélioration</b> : passe une commune de ton deck en rare (1 choix parmi 3)…','<b>Upgrade</b>: turn one of your commons into its rare (1 choice out of 3)…')+'</li>'+
- '<li>'+L('…ou tente une <b>mutation</b> 🎲 sur une rare : elle devient une vraie unique au hasard, meilleure ou pire.','…or try a <b>mutation</b> 🎲 on a rare: it becomes a random real unique, better or worse.')+'</li></ul></li>'+
- '<li>'+L('Une défaite coûte une vie ♥ : tu gardes ta récompense (draft, amélioration) et tu rejoues le même combat. <b>3 défaites</b> et la course s’arrête.','A loss costs a life ♥: you keep your reward (draft, upgrade) and replay the same fight. <b>3 losses</b> and the run is over.')+'</li>'+'<li>'+L('Après un <b>mini-boss</b> ★, le draft ne propose que des rares (et parfois une unique mystère).','After a <b>mini-boss</b> ★, the draft offers only rares (and sometimes a mystery unique).')+'</li></ol>'+'<h3 style="margin:12px 0 4px;font-size:16px">🌳 '+L('Talents','Talents')+'</h3><ul>'+'<li>'+L('Pièces 🪙 : +1 par combat gagné, +2 pour un mini-boss, +3 pour le boss (rien en cas de défaite).','Coins 🪙: +1 per fight won, +2 for a mini-boss, +3 for the boss (nothing on a loss).')+'</li>'+'<li>'+L('Elles débloquent des talents de construction de deck : drafts de départ, relances, bannissements, rares de départ, mutations… Rien ne change pendant la partie.','They unlock deckbuilding talents: opening drafts, rerolls, bans, starting rares, mutations… Nothing changes during the game.')+'</li>'+'<li>'+L('🔥 Plus tu dépenses de pièces, plus la <b>menace</b> monte : adversaires plus forts. Les talents se retirent à tout moment, et tu peux jouer sans talents (case à décocher).','🔥 The more coins you spend, the higher the <b>threat</b>: stronger opponents. Talents can be removed any time, and you can play without them (untick the box).')+'</li></ul>'+
- '<p class="note">'+L('La course est enregistrée dans ce navigateur : tu peux t’arrêter et reprendre plus tard.','The run is saved in this browser: you can stop and resume later.')+'</p>'}
-$('rgHelp').onclick=()=>{$('rgHelpBody').innerHTML=html();$('rgHelpDlg').showModal()};
+function html(){const li=(f,e)=>'<li>'+L(f,e)+'</li>';return '<h2 style="margin:0 0 8px">🗡️ '+L('Aventure : les règles','Adventure: the rules')+'</h2>'+
+ '<p>'+L('Une course en solo contre l’ordinateur : dix étapes, trois cœurs, et un deck qui grandit en route.','A solo run against the computer: ten steps, three hearts, and a deck that grows along the way.')+'</p><ol>'+
+ li('<b>Choisis ta faction</b> : tu pars avec son deck de départ officiel.','<b>Choose your faction</b>: you start with its official starter deck.')+
+ '<li>'+L('<b>Choisis ta route</b> : à presque chaque étape, deux chemins.','<b>Choose your route</b>: at almost every step, two paths.')+'<ul>'+
+ li('⚔️ <b>Combat</b> : une carte et une amélioration.','⚔️ <b>Fight</b>: a card and an upgrade.')+
+ li('🔥 <b>Élite</b> : plus dure, mais une vraie unique au choix et une amélioration.','🔥 <b>Elite</b>: harder, but a real unique of your choice and an upgrade.')+
+ li('🔨 <b>Atelier</b> : améliore 2 cartes, ou retires-en 3 pour de bon.','🔨 <b>Workshop</b>: upgrade 2 cards, or remove 3 for good.')+
+ li('❓ <b>Rencontre</b> : quelqu’un te propose un marché.','❓ <b>Encounter</b>: someone offers you a deal.')+
+ li('❤️ <b>Refuge</b> : un cœur, ou une amélioration.','❤️ <b>Shelter</b>: a heart, or an upgrade.')+'</ul></li>'+
+ li('<b>★ Mini-boss</b> aux étapes 4 et 7, <b>👑 boss</b> à la 10e : chacun a un pouvoir, écrit avant le combat. Un mini-boss vaincu te laisse une <b>bénédiction</b> jusqu’à la fin de l’aventure, et un draft de rares dont une Exaltée.','<b>★ Mini-bosses</b> at steps 4 and 7, <b>👑 boss</b> at step 10: each has a power, shown before the fight. A beaten mini-boss leaves you a <b>blessing</b> until the end of the adventure, and a draft of rares including an Exalted card.')+
+ li('<b>Après un combat</b>, choisis 1 carte parmi 3 (de plus en plus de rares, sans limite d’exemplaires), puis passe une commune en rare. Ou tente une <b>mutation</b> 🎲 : une de tes rares devient une vraie unique au hasard, meilleure ou pire.','<b>After a fight</b>, pick 1 card out of 3 (more and more rares, no copy limit), then turn a common into its rare. Or try a <b>mutation</b> 🎲: one of your rares becomes a random real unique, better or worse.')+
+ li('<b>Une défaite coûte un cœur</b> ♥ : la récompense a moins de rares, et tu peux prendre l’autre route. Plus de cœur, et la course s’arrête.','<b>A loss costs a heart</b> ♥: the reward has fewer rares, and you can take the other route. No heart left, and the run is over.')+'</ol>'+
+ '<h3 style="margin:12px 0 4px;font-size:16px">📅 '+L('Aventure du jour','Daily adventure')+'</h3><p>'+L('Même départ et mêmes adversaires pour tout le monde, sans talents, avec un classement. Seul ton premier essai de la journée compte.','Same start and same opponents for everyone, no talents, with a leaderboard. Only your first attempt of the day counts.')+'</p>'+
+ '<h3 style="margin:12px 0 4px;font-size:16px">🌳 '+L('Talents','Talents')+'</h3><ul>'+
+ li('Pièces 🪙 : +1 par combat gagné, +2 pour une élite ou un mini-boss, +3 pour le boss (rien en cas de défaite).','Coins 🪙: +1 per fight won, +2 for an elite or a mini-boss, +3 for the boss (nothing on a loss).')+
+ li('Elles débloquent des talents de construction de deck : drafts de départ, relances, bannissements, rares de départ, mutations… Rien ne change pendant la partie.','They unlock deckbuilding talents: opening drafts, rerolls, bans, starting rares, mutations… Nothing changes during the game.')+
+ li('🔥 Plus tu dépenses de pièces, plus la <b>menace</b> monte : adversaires plus forts. Les talents se retirent à tout moment, et tu peux jouer sans talents (case à décocher).','🔥 The more coins you spend, the higher the <b>threat</b>: stronger opponents. Talents can be removed any time, and you can play without them (untick the box).')+'</ul>'+
+ '<p class="note">'+L('Ta course est gardée sur cet appareil : tu peux t’arrêter et reprendre plus tard. Avec un compte, tu la retrouves aussi sur tes autres appareils.','Your run is saved on this device: you can stop and resume later. With an account, you also get it on your other devices.')+'</p>'}
+$('rgHelp').onclick=()=>{$('rgHelpBody').innerHTML=html();const d=$('rgHelpDlg');d.showModal();d.scrollTop=0;$('rgHelpBody').scrollTop=0};
 $('rgHelpDlg').addEventListener('click',e=>{if(e.target.closest('[data-rghclose]')||e.target===$('rgHelpDlg'))$('rgHelpDlg').close()});
 })()</script>
 </body>

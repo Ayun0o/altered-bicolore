@@ -1,4 +1,4 @@
-// Compte en ligne (Supabase) : connexion par lien e-mail, decks et statistiques synchronisés.
+// Compte en ligne (Supabase) : connexion et statistiques. Les decks et l'Aventure suivent le joueur avec sync.js.
 // Sans connexion, tout continue de fonctionner dans le navigateur.
 (function (root) {
   'use strict';
@@ -46,36 +46,6 @@
   }
   async function signOut() { const c = client(); if (c) await c.auth.signOut(); user = null; subs.forEach(f => f(null)); }
 
-  // Adaptateur au format « collection / doc / onSnapshot » déjà utilisé par le deckbuilder
-  function db() {
-    const c = client(); if (!c || !user) return null;
-    let last = new Map();
-    const snap = (rows) => {
-      const now = new Map(rows.map(r => [r.id, r.data]));
-      const changes = [];
-      for (const id of last.keys()) if (!now.has(id)) changes.push({ type: 'removed', doc: { id } });
-      last = now;
-      return { docs: rows.map(r => ({ id: r.id, data: () => r.data })), docChanges: () => changes };
-    };
-    return {
-      doc: () => ({ onSnapshot: () => () => { } }),
-      collection: (name) => ({
-        doc: (id) => ({
-          set: async (data) => { const { error } = await c.from('decks').upsert({ user_id: user.id, id, data, updated_at: new Date().toISOString() }); if (error) throw error; },
-          delete: async () => { const { error } = await c.from('decks').delete().eq('user_id', user.id).eq('id', id); if (error) throw error; }
-        }),
-        onSnapshot: (cb, err) => {
-          let stop = false;
-          const pull = async () => { if (stop) return; const { data, error } = await c.from('decks').select('id,data').eq('user_id', user.id); if (error) { if (err) err(error); return; } cb(snap(data || [])); };
-          pull();
-          const onFocus = () => pull(); root.addEventListener('focus', onFocus);
-          const t = setInterval(pull, 30000);
-          return () => { stop = true; clearInterval(t); root.removeEventListener('focus', onFocus); };
-        }
-      })
-    };
-  }
-
   async function addGame(g) { const c = client(); if (!c || !user) return false; const { error } = await c.from('games').insert({ user_id: user.id, data: g }); return !error; }
   // Aventures terminées de ce compte, tous appareils confondus
   async function runs() { const c = client(); if (!c || !user) return null; const { data, error } = await c.from('games').select('data').eq('user_id', user.id).eq('data->>kind', 'run').limit(1000); return error ? null : (data || []).map(r => r.data).filter(d => d && d.kind === 'run'); }
@@ -88,5 +58,5 @@
   async function adminData() { const c = client(); if (!c || !user) return null;
     const [g, p] = await Promise.all([c.from('games').select('user_id,data,created_at').order('created_at', { ascending: false }).limit(5000), c.from('profiles').select('id,name')]);
     if (g.error) return null; const names = {}; for (const r of (p.data || [])) names[r.id] = r.name; return { games: g.data || [], names }; }
-  root.AltCloud = { ensureProfile, isAdmin, adminData, init, signIn, verify, signInPwd, signUpPwd, resetPwd, signOut, db, addGame, games, runs, user: () => user, onChange: f => subs.push(f), ready: () => !!client() };
+  root.AltCloud = { client, ensureProfile, isAdmin, adminData, init, signIn, verify, signInPwd, signUpPwd, resetPwd, signOut, addGame, games, runs, user: () => user, onChange: f => subs.push(f), ready: () => !!client() };
 })(window);

@@ -8,12 +8,16 @@ Outil de deckbuilding non officiel pour **Altered TCG**, avec un format maison �
 
 ## Table de jeu (`play.html`)
 - Les 6 decks de départ officiels d'Au-delà des portes sont jouables directement
-- Partie à deux à distance (connexion directe entre navigateurs, avec un code), contre l'ordinateur, ou des deux côtés
-- Aventure : dix combats de plus en plus durs, un deck qui grandit, des talents
+- Partie à deux à distance, contre l'ordinateur, ou des deux côtés
+  - Avec un code, ou sans (« Trouver un adversaire » : ceux qui cherchent se retrouvent dans une même salle)
+  - Liaison directe entre navigateurs (PeerJS) ; si elle ne passe pas en 7 secondes, la partie passe par Supabase Realtime (`js/net.js`)
+  - Au choix de celui qui crée : format imposé, minuteur (temps de réflexion par joueur), meilleur des trois, scellé (`js/sealed.js` : six boosters chacun, 30 cartes héros compris, trois factions au plus)
+- Aventure (`js/rogue.js`, contenu dans `js/voyage.js`) : dix étapes, deux routes à presque chaque étape (combat, élite, atelier, rencontre, refuge), deux mini-boss et un boss avec un pouvoir, bénédictions, un deck qui grandit, des talents
+- Aventure du jour : même graine pour tout le monde (date de Paris), sans talents, classement dans la table `daily_runs`
+- Compte (facultatif) : decks, uniques, pièces, talents, aventure et combat en cours suivent d'un appareil à l'autre (`js/sync.js`, tout passe par la table `decks`, lignes réservées `__…`)
 - Règles : le moteur (`js/engine.js`) lit le texte anglais de chaque carte et applique ses effets tout seul ; quand un choix revient au joueur, la table le lui demande
 - Uniques : `uq/` contient 33 589 vraies uniques (sets 1 à 6), rangées par set et faction ; l'Aventure y pioche pour les mutations, et le moteur lit leurs effets comme ceux des autres cartes
 - Partie en cours : notée à chaque action sur l'appareil (`alt-bi-game`, `alt-bi-game-adv` pour l'Aventure, `alt-bi-game-guest` pour l'invité). Page rechargée ou partie quittée : elle se reprend depuis le salon ; en ligne, l'hôte rouvre avec le même code et l'invité se reconnecte tout seul (`keepGame`, `resumeGame`, `joinGame` dans `js/play.js`).
-- `essai.html`, `essai-deck.html`, `js/essai-*.js` : version d'essai des nouveautés proposées (données séparées, clés `essai-…`). À supprimer une fois les choix faits.
 
 ## Format bicolore (v1)
 - Mono : règles officielles, 15 rares, 3 uniques

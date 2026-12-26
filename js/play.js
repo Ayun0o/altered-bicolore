@@ -22,7 +22,6 @@
   }
   const FC = { AX: '#a0661c', BR: '#c83a35', LY: '#c5487a', MU: '#4f8a1f', OR: '#2f74c0', YZ: '#6c5fcf' };
   const FN = { AX: 'Axiom', BR: 'Bravos', LY: 'Lyra', MU: 'Muna', OR: 'Ordis', YZ: 'Yzmir' };
-  const DELETED = new Set();
   function deckList() {
     const all = store.get('alt-bi-decks', {});
     const mine = decks().map(([k, v]) => ({ id: k, name: v.name || 'Sans nom', hero: v.hero, sec: v.sec || '', n: Object.values(v.cards || {}).reduce((a, b) => a + b, 0) + (v.uniques || []).length, g: 'Mes decks' }));
@@ -49,7 +48,7 @@
   // Illustrations alternatives choisies dans le deckbuilder (réf. de base → réf. alternative)
   const ART = {}, ARTRX = /^ALT_[A-Z0-9]+_[A-Z]_[A-Z]{2}_\d+_(C|R1|R2)(_[A-Z0-9]{3})?$/;
   function addArt(a) { if (a && typeof a === 'object') for (const [k, v] of Object.entries(a).slice(0, 80)) if (DB[k] && ARTRX.test(String(v))) ART[k] = String(v); }
-  function IMG(ref, hd) { const q = DB && DB[ref]; if (q && q.u) ref = uqBase(AltUniques.familyOf(ref), q.f, DB); const a = ART[ref]; return a ? 'https://cdn.alteredcore.org/cards/' + (LANG === 'en' ? 'en' : 'fr') + '/' + a.split('_')[1] + '/' + a + '.webp' : 'img/' + LANG + (hd ? '-hd' : '') + '/' + encodeURIComponent(ref) + '.webp'; }
+  function IMG(ref, hd) { const q = DB && DB[ref]; if (q && q.pw) ref = q.base; else if (q && q.u) ref = uqBase(AltUniques.familyOf(ref), q.f, DB); const a = ART[ref]; return a ? 'https://cdn.alteredcore.org/cards/' + (LANG === 'en' ? 'en' : 'fr') + '/' + a.split('_')[1] + '/' + a + '.webp' : 'img/' + LANG + (hd ? '-hd' : '') + '/' + encodeURIComponent(ref) + '.webp'; }
   function getDeck(id) {
     const s = STARTERS.find(x => x.id === id); if (s) return { hero: s.hero, cards: s.cards, name: s.name };
     const d = store.get('alt-bi-decks', {})[id]; if (!d || !d.hero) return null;
@@ -84,8 +83,7 @@
       const del = e.target.closest('[data-del]');
       if (del) { e.stopPropagation(); const id = del.dataset.del, all = store.get('alt-bi-decks', {}), d = all[id]; if (!d) return;
         if (!await AltAsk.yes('Supprimer le deck « ' + (d.name || 'Sans nom') + ' » ? C’est définitif.', 'Delete the deck “' + (d.name || 'Untitled') + '”? This cannot be undone.', ['Supprimer', 'Delete'], 1)) return;
-        delete all[id]; store.set('alt-bi-decks', all); DELETED.add(id);
-        try { const C = window.AltCloud; if (C && C.user && C.user()) await C.db().collection('decks').doc(id).delete(); } catch (x) { }
+        delete all[id]; store.set('alt-bi-decks', all); if (window.AltSync) AltSync.now();
         for (const k of ['pdeck', 'sdeck']) if ($(k) && $(k).value === id) $(k).value = '';
         if (store.get('alt-bi-lastdeck', '') === id) store.set('alt-bi-lastdeck', '');
         const L = deckList(); for (const k of ['pdeck', 'sdeck']) if ($(k) && !$(k).value && L[0]) $(k).value = L[0].id;
@@ -94,24 +92,25 @@
     $('deckNote').textContent = decks().length ? '' : 'Pas encore de deck perso sur ce navigateur : joue avec un deck de départ officiel, ou crée le tien dans le deckbuilder.';
     $('pname').oninput = () => store.set('alt-bi-name', $('pname').value);
     $('pdeck').onchange = () => store.set('alt-bi-lastdeck', $('pdeck').value);
-    $('bHost').onclick = startHost; $('bJoin').onclick = () => startJoin($('jcode').value.trim()); $('jcode').onkeydown = e => { if (e.key === 'Enter') $('bJoin').click(); };
+    $('bHost').onclick = () => startHost(); if ($('hostFmt')) { const sh = () => { const s = $('sealRow'); if (s) s.hidden = $('hostFmt').value !== 'seal'; }; $('hostFmt').onchange = sh; sh(); } if ($('bSeek')) { $('bSeek').onclick = startSeek; seekShow(0); } $('bJoin').onclick = () => startJoin($('jcode').value.trim()); $('jcode').onkeydown = e => { if (e.key === 'Enter') $('bJoin').click(); };
     $('bSolo').onclick = startSolo;
     const q = new URLSearchParams(location.search).get('join'); if (q) $('jcode').value = q; renderResume();
     $('resumeBox').addEventListener('click', e => { const x = e.target.closest('[data-resumex]'), b = e.target.closest('[data-resume]'); if (x) { dropGame(x.dataset.resumex); renderResume(); return; } if (!b) return; const k = b.dataset.resume;
-      if (k === GK + '-guest') { const g = store.get(k, null); if (g) { $('jcode').value = g.code; startJoin(g.code); } } else if (k === GK + '-adv') AltRogue.resumeFight(); else resumeGame(k); });
+      if (k === GK + '-guest') { const g = store.get(k, null); if (g) { $('jcode').value = g.code; startJoin(g.code); } } else if (k === GK + '-seal') resumeSeal(); else if (k.startsWith(GK + '-adv')) AltRogue.resumeFight(k.slice((GK + '-adv').length)); else resumeGame(k); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'guest' && net && V && V.step !== 'END' && net.alive && !net.alive()) { const c = (store.get(GK + '-guest', null) || {}).code; if (c) { const n = net; try { n.close(); } catch (e) { } setConn('Connexion perdue : je réessaie…'); joinGame(c, needDeck(true), 0); } } });
     bindGame();
     const sb = $('statsBox'); if (sb) sb.innerHTML = statsHtml();
     cloudInit();
   }
   let CLOUDGAMES = null;
+  const acctState = s => { const e = $('acctSt'); if (e) { e.textContent = s === 'ok' ? '✓ À jour' : s === 'net' ? 'Pas de réseau : ça partira plus tard.' : s === 'err' ? 'Le compte ne répond pas : tout reste gardé ici, je réessaie.' : ''; e.className = s === 'ok' ? 'acok' : 'acko'; } };
   async function cloudInit() {
     const C = window.AltCloud; if (!C || !C.ready()) { const ab = $('acctInfo'); if (ab) ab.textContent = 'Connexion au compte indisponible pour l’instant.'; return; }
     const u = await C.init(); const ab = $('acctInfo');
-    if (ab) ab.innerHTML = u ? 'Connecté : <b>' + esc(u.email || '') + '</b><br>Tes decks et tes stats sont synchronisés sur tous tes appareils.' : '<b>Crée ton compte, c’est gratuit</b> : tes decks et tes stats (Aventure comprise) sont sauvegardés et synchronisés entre ton PC et ton téléphone. Sans compte, tout reste sur cet appareil et peut se perdre.';
+    if (ab) ab.innerHTML = u ? 'Connecté : <b>' + esc(u.email || '') + '</b><br>Tes decks, tes stats et ton Aventure te suivent sur tous tes appareils. <span id="acctSt"></span>' : '<b>Crée ton compte, c’est gratuit</b> : tes decks, tes stats et ton Aventure passent de ton PC à ton téléphone. Sans compte, tout reste sur cet appareil et peut se perdre.';
     const af = $('acctForm');
     if (af) {
-      if (u) { af.innerHTML = '<button id="acOut">Se déconnecter</button>'; $('acOut').onclick = async () => { await C.signOut(); location.reload(); }; }
+      if (u) { af.innerHTML = '<button id="acOut">Se déconnecter</button>'; $('acOut').onclick = async () => { if (window.AltSync) { await AltSync.now(); AltSync.stop(); } await C.signOut(); location.reload(); }; }
       else {
         af.innerHTML = '<div style="display:grid;gap:6px"><input id="acMail" type="email" autocomplete="email" placeholder="ton@email.fr"><div style="position:relative"><input id="acPwd" type="password" autocomplete="current-password" placeholder="Mot de passe (6 caractères min.)" style="width:100%;padding-right:44px"><button type="button" id="acEye" title="Afficher / masquer" style="position:absolute;right:4px;top:50%;transform:translateY(-50%);min-height:0;padding:2px 8px;border:none;background:none">👁</button></div><div class="row"><button class="pri" id="acIn">Se connecter</button><button id="acUp">Créer un compte</button></div><a href="#" id="acFg" style="font-size:13px">Mot de passe oublié ?</a></div><p class="note" id="acMsg">Une fois connecté, cet appareil reste connecté.</p>';
         const _mw=()=>[$('acMail').value.trim(),$('acPwd').value];const _err=e=>{const m=(e&&e.message)||String(e);return /not confirmed|confirm-mail/i.test(m)?'Compte créé, mais pas encore confirmé : ouvre l’e-mail reçu à l’inscription (regarde aussi les spams), puis connecte-toi.':/invalid login/i.test(m)?'E-mail ou mot de passe incorrect.':/rate limit|too many|security purposes/i.test(m)?'Trop d’essais d’affilée : attends une minute et réessaie.':/failed to fetch|network|load failed/i.test(m)?'Pas de connexion au serveur : vérifie ton réseau et réessaie.':/already registered/i.test(m)?'Ce compte existe déjà : clique « Se connecter ».':/at least 6/i.test(m)?'Mot de passe trop court (6 caractères minimum).':m};$('acPwd').onkeydown=ev=>{if(ev.key==='Enter')$('acIn').click()};$('acEye').onclick=()=>{const f=$('acPwd');f.type=f.type==='password'?'text':'password'};$('acFg').onclick=async(ev)=>{ev.preventDefault();const m=$('acMail').value.trim();if(!m){$('acMsg').textContent='Entre d’abord ton e-mail.';return}try{await C.resetPwd(m);$('acMsg').textContent='Si le compte existe, un e-mail de réinitialisation part (ça peut tarder ou finir en spam). Le lien te ramène ici pour choisir un nouveau mot de passe.'}catch(e){$('acMsg').textContent=_err(e)}};$('acIn').onclick=async()=>{const [m,w]=_mw();if(!m||!w){$('acMsg').textContent='Entre ton e-mail et ton mot de passe.';return}$('acMsg').textContent='Connexion…';try{await C.signInPwd(m,w);location.reload()}catch(e){$('acMsg').textContent=_err(e)}};$('acUp').onclick=async()=>{const [m,w]=_mw();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)){$('acMsg').textContent='Adresse e-mail invalide.';return}if((w||'').length<6){$('acMsg').textContent='Mot de passe trop court (6 caractères minimum).';return}$('acMsg').textContent='Création du compte…';try{await C.signUpPwd(m,w);location.reload()}catch(e){$('acMsg').textContent=_err(e)}};
@@ -121,7 +120,8 @@
     C.ensureProfile(); C.isAdmin().then(a => { if (a) adminButton(); });
     if (!$('pname').value) { $('pname').value = (u.email || '').split('@')[0].slice(0, 24); }
     try {
-      const db = C.db(); db.collection('decks').onSnapshot(s => { const all = store.get('alt-bi-decks', {}); for (const x of s.docs) { const v = x.data(); if (DELETED.has(x.id)) continue; if (v && v.hero && (!all[x.id] || (v.updated || 0) >= (all[x.id].updated || 0))) all[x.id] = v; } store.set('alt-bi-decks', all); $('pdeck').innerHTML = deckOpts($('pdeck').value || store.get('alt-bi-lastdeck', '')); $('sdeck').innerHTML = deckOpts($('sdeck').value); renderPickers(); });
+      // decks, uniques et Aventure : sync.js les fait suivre d'un appareil à l'autre
+      if (window.AltSync) { AltSync.on((k, x) => { if (k === 'decks') { $('pdeck').innerHTML = deckOpts($('pdeck').value || store.get('alt-bi-lastdeck', '')); $('sdeck').innerHTML = deckOpts($('sdeck').value); renderPickers(); } else if (k === 'status') acctState(x); }); AltSync.start(C.client(), u); }
       // statistiques locales déjà jouées : envoyées une fois sur le compte
       const loc = store.get('alt-bi-stats', { games: [] }); const sent = store.get('alt-bi-stats-sent', 0);
       for (const g of (loc.games || []).slice(sent)) await C.addGame(g); store.set('alt-bi-stats-sent', (loc.games || []).length);
@@ -145,6 +145,7 @@
     return '<div class="row"><h3 style="margin:0 auto 0 0">📊 Stats des joueurs</h3><button data-adm="close">Fermer</button></div><p class="small">Seuls les joueurs connectés à un compte apparaissent. Visible uniquement par toi.</p>' +
       '<div class="admsc"><table class="admt"><tr><th>Joueur</th><th>Parties</th><th>Gagnées / perdues</th><th>Aventures</th><th>Combats d’aventure G / P</th><th>Battu par</th></tr>' + (rows || '<tr><td colspan="6">Aucune donnée.</td></tr>') + '</table></div>' +
       '<h4>Dernières parties</h4><div class="admsc"><table class="admt">' + (recent || '<tr><td>—</td></tr>') + '</table></div>'; }
+  const pn = n => LANG === 'en' ? String(n ?? '').replace(/^Joueur (?=\d)/, 'Player ').replace(/^Ordinateur$/, 'Computer') : n;   // les noms par défaut, dans ma langue
   const myName = (def) => ($('pname').value.trim() || def || 'Joueur 1').slice(0, 24);
   const deckOK = d => !!(d && d.hero && DB[d.hero] && Object.values(d.cards || {}).reduce((a, n) => a + (+n || 0), 0) >= 30);
   const starterDeck = () => { const s = STARTERS[0]; return s ? { hero: s.hero, cards: s.cards, name: s.name } : null; };
@@ -153,28 +154,54 @@
     if (fallback) { const s = starterDeck(); if (s) { $('lobbyMsg').innerHTML = '<span class="note">Ton deck n’est pas jouable (héros ou cartes manquants) : partie lancée avec « ' + esc(s.name) + ' ».</span>'; return s; } }
     $('lobbyMsg').innerHTML = '<span class="err">Choisis un deck jouable : un héros et au moins 30 cartes.</span>'; return null; }
 
-  function startHost() {
-    const d = needDeck(); if (!d) return;
-    const HF = hostFmt(); if (HF && window.AltFormats) { const r = AltFormats.check(d, DB, HF, LANG === 'en'); if (!r.ok) { $('lobbyMsg').innerHTML = '<span class="err">' + esc((LANG === 'en' ? 'Your deck is not valid in ' : 'Ton deck n’est pas valide en ') + AltFormats.name(HF, LANG === 'en') + ' : ' + r.errs.join(' ')) + '</span>'; return; } }
+  // ---------- Scellé : la table attend que les deux decks soient construits ----------
+  let SEAL = null;   // chez l'hôte : { list, me, him } ; chez l'invité : { list }
+  function sealStart(list) {
+    const en = LANG === 'en', wait = en ? 'Ready. Your opponent is still building their deck…' : 'Prêt. Ton adversaire construit encore son deck…';
+    AltSealed.start(GCODE, list, { ready: d => { if (!SEAL) return; if (mode === 'host') { SEAL.me = d; if (net) net.send({ type: 'sready', on: !!d }); sealGo(); } else if (net) net.send({ type: 'sdeck', deck: d }); if (d && SEAL) AltSealed.wait(SEAL.hisOk ? (en ? 'Ready. The game is starting…' : 'Prêt. La partie commence…') : wait); } });
+  }
+  // Le scellé en cours est noté : une page rechargée pendant la construction ne perd ni les boosters ni la partie
+  const sealKeep = () => { if (SEAL && mode === 'host') store.set(GK + '-seal', { code: GCODE, list: SEAL.list, name: names[1], clk: CLK ? CLK.max : 0, bo: BO ? BO.n : 0, t: Date.now() }); };
+  function resumeSeal() { const s = store.get(GK + '-seal', null); if (!s || !s.code) return; stopSeek(); ROGUE = null; TUTG = false; mode = 'host'; me = 0; S = null; V = null; HOSTF = ''; GCODE = s.code; names = [myName('Joueur 1'), s.name || '']; decksUsed = []; CLK = s.clk ? { max: s.clk, left: [s.clk, s.clk], on: [false, false], t: Date.now() } : null; BO = s.bo ? { n: s.bo, w: [0, 0] } : null; SEAL = { list: s.list, on: 1 }; openHost(s.code, 8); sealStart(s.list); }
+  function sealHello() { if (!SEAL || !net) return; SEAL.him = null; SEAL.hisOk = false; sealKeep(); net.send({ type: 'seal', list: SEAL.list, code: GCODE }); if (SEAL.me) net.send({ type: 'sready', on: true }); if (!SEAL.on) { SEAL.on = 1; sealStart(SEAL.list); } }
+  function sealGo() { if (!SEAL || !SEAL.me || !SEAL.him || !net) return; const a = SEAL.me, b = SEAL.him; for (const d of [a, b]) for (const c of Object.values(d.uq || {})) DB[c.r] = c; SEAL = null; dropGame(GK + '-seal'); decksUsed = [a, b]; S = E.newGame({}); E.addPlayer(S, 0, names[0], a, DB); E.addPlayer(S, 1, names[1], b, DB); E.advance(S, DB); if (CLK) CLK.t = Date.now(); AltSealed.close(); AltRogue.close(); showGame(); push(); }
+
+  function startHost(quick) {
+    if (!quick) stopSeek();
+    quick = quick && quick.give ? quick : null; const HF = quick ? '' : hostFmt(), seal = HF === 'seal'; const d = seal ? null : needDeck(); if (!d && !seal) return;
+    SEAL = null; if (seal) { ROGUE = null; TUTG = false; mode = 'host'; me = 0; decksUsed = []; names = [myName('Joueur 1'), '']; hostOpts(null); HOSTF = ''; S = null; SEAL = { list: AltSealed.sets(($('sealSet') || {}).value) }; $('lobbyMsg').textContent = 'Création de la partie…'; openHost(); return; } if (HF && window.AltFormats) { const r = AltFormats.check(d, DB, HF, LANG === 'en'); if (!r.ok) { $('lobbyMsg').innerHTML = '<span class="err">' + esc((LANG === 'en' ? 'Your deck is not valid in ' : 'Ton deck n’est pas valide en ') + AltFormats.name(HF, LANG === 'en') + ' : ' + r.errs.join(' ')) + '</span>'; return; } }
     HOSTF = HF;
-    if (typeof Peer === 'undefined') { $('lobbyMsg').innerHTML = '<span class="err">Le module réseau n’a pas pu se charger.</span>'; return; }
-    ROGUE = null; TUTG = false; mode = 'host'; me = 0; decksUsed = [d]; addArt(d.art); names[0] = myName('Joueur 1');
+    ROGUE = null; TUTG = false; mode = 'host'; me = 0; decksUsed = [d]; addArt(d.art); names[0] = myName('Joueur 1'); hostOpts(quick);
     S = E.newGame({}); E.addPlayer(S, 0, names[0], d, DB);
     $('lobbyMsg').textContent = 'Création de la partie…';
-    openHost();
+    openHost('', 0, quick);
   }
+  function hostOpts(quick) { const mn = quick ? 25 : +(($('hostClk') || {}).value || 0), n3 = !quick && ($('hostBo') || {}).value === '3'; CLK = mn ? { max: mn * 6e4, left: [mn * 6e4, mn * 6e4], on: [false, false], t: Date.now() } : null; BO = n3 ? { n: 3, w: [0, 0] } : null; }
   // code : reprise d'une partie, avec le même code (le serveur peut mettre quelques secondes à le libérer)
-  function openHost(code, tries) {
+  function openHost(code, tries, quick) {
     net = NET.host(onHostMsg, (st, x, ty) => {
-      if (st === 'open') { GCODE = x; if (code) { setConn('Partie reprise · code ' + x + ' : ton adversaire peut revenir.'); return; } const link = location.origin + location.pathname + '?join=' + x; $('lobbyMsg').innerHTML = 'Code de la partie : <b style="font-size:20px">' + esc(x) + '</b><br>Envoie ce code (ou ce lien : <a href="' + esc(link) + '">' + esc(link) + '</a>) à ton adversaire. La partie commence dès qu’il rejoint. Garde cette page ouverte.' + (HOSTF && window.AltFormats ? '<br><b>Format ' + esc(AltFormats.name(HOSTF)) + '</b> : son deck doit être valide dans ce format.' : ''); showGame(); setConn('En attente de l’adversaire · code ' + x); }
-      else if (st === 'peer') setConn('Adversaire connecté');
-      else if (st === 'left') setConn('Adversaire déconnecté : il peut revenir avec le même code.');
+      if (st === 'open') { GCODE = x; if (quick) { quick.give(x); $('lobbyMsg').textContent = ''; showGame(); setConn('Adversaire trouvé : il arrive…'); return; } if (code) { setConn('Partie reprise · code ' + x + ' : ton adversaire peut revenir.'); return; } $('lobbyMsg').textContent = ''; showGame(); setConn('En attente de l’adversaire · code ' + x); waitBox(x); }
+      else if (st === 'peer' && (waitBox(), SEEK) && stopSeek()) return;
+      else if (st === 'peer') setConn('Adversaire connecté' + (x === 'r' ? ' · liaison de secours' : ''));
+      else if (st === 'left') { setConn('Adversaire déconnecté : il peut revenir avec le même code.'); if (S && !S.players[1] && !quick && mode === 'host') waitBox(GCODE); }   // refusé ou reparti avant d'avoir commencé : le code revient
       else if (st === 'error' && code && tries > 0 && mode === 'host') { const n = net; clearTimeout(RJT); RJT = setTimeout(() => { if (mode !== 'host' || net !== n) return; try { n.close(); } catch (e) { } openHost(code, tries - 1); }, 2500); }
       else if (st === 'error') { $('lobbyMsg').innerHTML = '<span class="err">' + esc(x) + '</span>'; setConn('Erreur réseau : ' + x); }
     }, code);
   }
+  // En attendant l'adversaire : le code en grand, le lien à copier ou à partager
+  function waitBox(code) {
+    const o = $('waitBox'); if (o) o.remove(); if (!code) return; const en = LANG === 'en', link = location.origin + location.pathname + '?join=' + code, b = document.createElement('div'); b.id = 'waitBox'; b.dataset.noi18n = '';
+    b.innerHTML = '<div><small>' + (en ? 'Your game’s code' : 'Le code de ta partie') + '</small><b class="wcode">' + esc(code) + '</b><p>' + (en ? 'Send it to your opponent: the game starts as soon as they join. Keep this page open.' : 'Envoie-le à ton adversaire : la partie commence dès qu’il rejoint. Garde cette page ouverte.') + '</p>' +
+      (SEAL ? '<p class="wfmt">🎁 ' + (en ? 'Sealed: six boosters each' : 'Scellé : six boosters chacun') + '</p>' : HOSTF && window.AltFormats ? '<p class="wfmt">Format ' + esc(AltFormats.name(HOSTF, en)) + (en ? ': their deck must be valid in it.' : ' : son deck doit y être valide.') + '</p>' : '') +
+      '<div class="wbt"><button type="button" data-w="copy">' + (en ? 'Copy the link' : 'Copier le lien') + '</button>' + (navigator.share ? '<button type="button" class="pri" data-w="share">' + (en ? 'Share' : 'Partager') + '</button>' : '') + '</div><button type="button" class="wq" data-w="quit">' + (en ? 'Cancel' : 'Annuler') + '</button></div>';
+    b.onclick = e => { const k = (e.target.closest('[data-w]') || { dataset: {} }).dataset.w; if (k === 'quit') leave(); else if (k === 'share') navigator.share({ title: 'Altered bicolore', text: (en ? 'Join my game, code ' : 'Rejoins ma partie, code ') + code, url: link }).catch(() => { }); else if (k === 'copy') { const ok = () => { const c = b.querySelector('[data-w=copy]'); if (c) c.textContent = en ? 'Link copied ✓' : 'Lien copié ✓'; }, old = () => { const t = document.createElement('textarea'); t.value = link; document.body.appendChild(t); t.select(); try { if (document.execCommand('copy')) ok(); } catch (x) { } t.remove(); }; navigator.clipboard ? navigator.clipboard.writeText(link).then(ok, old) : old(); } };
+    $('game').appendChild(b);
+  }
   function onHostMsg(m) {
-    if (!m || typeof m !== 'object' || !S || mode !== 'host') return;
+    if (!m || typeof m !== 'object' || mode !== 'host') return;
+    if (SEAL) { if (m.type === 'hello') { names[1] = String(m.name || 'Joueur 2').slice(0, 24); if (names[1] === names[0]) names[1] += ' (2)'; sealHello(); }
+      else if (m.type === 'sdeck') { SEAL.him = m.deck ? sanitizeDeck(m.deck) : null; SEAL.hisOk = !!SEAL.him; if (m.deck && !SEAL.him) return net.send({ type: 'err', m: 'Deck invalide.' }); if (!SEAL.me) flash(SEAL.him ? names[1] + (LANG === 'en' ? ' is ready.' : ' est prêt.') : names[1] + (LANG === 'en' ? ' is changing their deck.' : ' modifie son deck.'), 1); sealGo(); } return; }
+    if (!S) return;
     if (m.type === 'hello') {
       if (!S.players[1]) { const deck = sanitizeDeck(m.deck); if (deck) addArt(m.deck.art); if (!deck) { net.send({ type: 'err', m: 'Deck invalide.' }); return; }
         if (HOSTF && window.AltFormats) { const r = AltFormats.check({ hero: deck.hero, sec: String(m.deck.sec || ''), cards: deck.cards }, DB, HOSTF); if (!r.ok) { net.send({ type: 'err', m: 'Cette partie est en format ' + AltFormats.name(HOSTF) + ' : ton deck n’est pas valide (' + r.errs.join(' ') + '). Choisis un autre deck et rejoins de nouveau.' }); setConn('Deck de l’adversaire refusé (format ' + AltFormats.name(HOSTF) + ')'); return; } } decksUsed[1] = deck; names[1] = String(m.name || 'Joueur 2').slice(0, 24); if (names[1] === names[0]) names[1] += ' (2)'; E.addPlayer(S, 1, names[1], deck, DB); E.advance(S, DB); }
@@ -186,32 +213,53 @@
   }
   function sanitizeDeck(d) { if (!d || !DB[d.hero]) return null; if (d.uq && window.AltUniques) for (const v of Object.values(d.uq).slice(0, 10)) { const c = AltUniques.sanitize(v); if (c) DB[c.r] = c; } const c = {}; let n = 0; for (const [r, k] of Object.entries(d.cards || {})) if (DB[r] && DB[r].t !== 'HERO') { const v = Math.max(0, Math.min(9, k | 0)); if (v) { c[r] = v; n += v; } } return n && n <= 80 ? { hero: d.hero, cards: c } : null; }
 
-  function startJoin(code) {
-    const d = needDeck(); if (!d) return;
+  function startJoin(code, found) {
+    if (!found) stopSeek();
+    // Sans deck jouable on tente quand même : un scellé n'en demande pas ; une partie normale répondra non
+    SEAL = null; const d0 = getDeck($('pdeck').value), d = deckOK(d0) ? d0 : { hero: '', cards: {} }; $('lobbyMsg').textContent = '';
     if (!/^[A-Za-z0-9]{6}$/.test(code)) { $('lobbyMsg').innerHTML = '<span class="err">Le code fait 6 caractères.</span>'; return; }
-    if (typeof Peer === 'undefined') { $('lobbyMsg').innerHTML = '<span class="err">Le module réseau n’a pas pu se charger.</span>'; return; }
     mode = 'guest'; me = 1; ROGUE = null; $('lobbyMsg').textContent = 'Connexion…'; joinGame(code.toUpperCase(), d, 0);
   }
   // Connexion perdue (page rechargée d'un côté, téléphone en veille…) : l'invité réessaie tout seul pendant quelques minutes
   let RJT = null;
   function joinGame(code, d, tries) {
-    const again = () => { if (mode !== 'guest' || !V || V.step === 'END' || tries > 60) return false; clearTimeout(RJT); setConn('Connexion perdue : je réessaie…'); RJT = setTimeout(() => { if (mode !== 'guest') return; if (net) try { net.close(); } catch (e) { } joinGame(code, d, tries + 1); }, 3000); return true; };
+    const again = () => { if (mode !== 'guest' || !(V && V.step !== 'END' || SEAL) || tries > 60) return false; clearTimeout(RJT); setConn('Connexion perdue : je réessaie…'); RJT = setTimeout(() => { if (mode !== 'guest') return; if (net) try { net.close(); } catch (e) { } joinGame(code, d, tries + 1); }, 3000); return true; };
     const n = net = NET.join(code, m => {
       if (!m || net !== n) return;
-      if (m.type === 'state') { clearTimeout(RJT); tries = 0; if (m.v && m.v.step === 'END') dropGame(GK + '-guest'); else store.set(GK + '-guest', { code, t: Date.now() }); addArt(m.art); if (m.uq && window.AltUniques) for (const v of Object.values(m.uq)) { const c = AltUniques.sanitize(v); if (c) DB[c.r] = c; } if (!V) V = m.v; showGame(true); present(Array.isArray(m.seq) ? m.seq.slice(0, 6) : [], m.v); }
-      else if (m.type === 'err') flash(m.m);
+      if (m.type === 'state') { if (SEAL) { SEAL = null; AltSealed.close(); AltRogue.close(); } clearTimeout(RJT); tries = 0; if (m.v) m.v.xt = Date.now(); if (m.v && m.v.step === 'END') dropGame(GK + '-guest'); else store.set(GK + '-guest', { code, t: Date.now() }); addArt(m.art); if (m.uq && window.AltUniques) for (const v of Object.values(m.uq)) { const c = AltUniques.sanitize(v); if (c) DB[c.r] = c; } if (!V) V = m.v; showGame(true); present(Array.isArray(m.seq) ? m.seq.slice(0, 6) : [], m.v); }
+      else if (m.type === 'seal' && Array.isArray(m.list)) { GCODE = code; clearTimeout(RJT); tries = 0; store.set(GK + '-guest', { code, t: Date.now() }); const old = SEAL; SEAL = { list: m.list.slice(0, 6) }; if (!old || !AltSealed.on) sealStart(SEAL.list); else if (AltSealed.deck) net.send({ type: 'sdeck', deck: AltSealed.deck }); }
+      else if (m.type === 'sready') { if (SEAL) SEAL.hisOk = !!m.on; }
+      else if (m.type === 'err') { if (V || SEAL) return flash(m.m); mode = null; try { n.close(); } catch (e) { } net = null; dropGame(GK + '-guest'); if (d.hero || needDeck()) $('lobbyMsg').innerHTML = '<span class="err">' + esc(LANG === 'en' ? LG.tr(m.m) : m.m) + '</span>'; }   // refusé avant d'avoir commencé : on reste au salon, avec la raison
       else if (m.type === 'full') { $('lobbyMsg').innerHTML = '<span class="err">Cette partie a déjà deux joueurs.</span>'; }
     }, (st, x) => {
       if (net !== n) return;
-      if (st === 'connected') { net.send({ type: 'hello', name: myName('Joueur 2'), deck: { hero: d.hero, cards: d.cards, uq: d.uq, art: d.art, sec: d.sec || '' } }); setConn('Connecté'); }
+      if (st === 'connected') { stopSeek(); net.send({ type: 'hello', name: myName('Joueur 2'), deck: { hero: d.hero, cards: d.cards, uq: d.uq, art: d.art, sec: d.sec || '' } }); setConn('Connecté' + (x === 'r' ? ' · liaison de secours' : '')); }
       else if (st === 'left') { if (!again()) setConn('Connexion perdue avec l’hôte.'); }
       else if (st === 'error' && again()) return;
       else if (st === 'error') { if (!V && mode === 'guest') { mode = null; if (/introuvable/.test(x)) { dropGame(GK + '-guest'); renderResume(); } } $('lobbyMsg').innerHTML = '<span class="err">' + esc(x) + '</span>'; setConn('Erreur : ' + x); }
     });
   }
 
+  // ---------- Trouver un adversaire ----------
+  let SEEK = null;
+  function seekShow(n) {
+    const en = LANG === 'en', b = $('bSeek'), t = $('seekTx'); if (!b) return; b.classList.toggle('on', !!SEEK); b.innerHTML = SEEK ? (en ? 'Stop searching' : 'Arrêter la recherche') : '🔍 ' + (en ? 'Find an opponent' : 'Trouver un adversaire');
+    t.innerHTML = !SEEK ? (en ? 'No code needed: two players searching get matched. 25 minutes of thinking time each.' : 'Sans code : deux joueurs qui cherchent se retrouvent. 25 minutes de réflexion chacun.')
+      : '<span class="spin" aria-hidden="true"></span> ' + (n > 2 ? (en ? n + ' players are searching…' : n + ' joueurs cherchent…') : n === 2 ? (en ? 'Someone is searching too…' : 'Quelqu’un d’autre cherche…') : en ? 'You are the only one searching for now. Keep this page open: the game starts by itself as soon as someone comes.' : 'Tu es seul à chercher pour l’instant. Garde cette page ouverte : la partie se lance toute seule dès que quelqu’un arrive.');
+  }
+  function stopSeek() { if (!SEEK) return false; const s = SEEK; SEEK = null; s.close(); seekShow(0); return false; }
+  function startSeek() {
+    if (SEEK) return void stopSeek(); if (!needDeck()) return; $('lobbyMsg').textContent = '';
+    const back = () => { if (mode === 'host' && S && !S.players[1]) leave(); };   // l'autre n'est jamais arrivé : retour au salon, la recherche continue
+    SEEK = NET.seek({ count: seekShow, host: give => { ping(); startHost({ give }); }, join: c => { ping(); startJoin(c, 1); }, fail: back, down: () => { $('seekTx').textContent = LANG === 'en' ? 'The search is unreachable for now: try again in a moment.' : 'Recherche injoignable pour l’instant : réessaie dans un moment.'; } });
+    if (!SEEK) { $('seekTx').textContent = LANG === 'en' ? 'The search is unreachable for now.' : 'Recherche injoignable pour l’instant.'; return; } seekShow(1);
+  }
+  // Prévenir celui qui attend dans un autre onglet ou qui a posé son téléphone
+  function ping() { try { SFX.die(); } catch (e) { } try { navigator.vibrate && navigator.vibrate([120, 80, 120]); } catch (e) { } if (document.hidden) { const t = document.title; document.title = '● ' + (LANG === 'en' ? 'Opponent found!' : 'Adversaire trouvé !'); const f = () => { if (!document.hidden) { document.title = t; document.removeEventListener('visibilitychange', f); } }; document.addEventListener('visibilitychange', f); } }
+
   window.AltStartTuto = () => startSolo(true);
   function startSolo(tuto) {
+    stopSeek();
     if (tuto === true) { const s0 = STARTERS[0]; if (s0) { const sel = $('pdeck'); if (sel) sel.value = s0.id; } }
     const a = needDeck(true); if (!a) return; const b0 = getDeck($('sdeck').value), b = deckOK(b0) ? b0 : (deckOK(a) ? a : starterDeck());
     const vsAI = !$('soloAI') || $('soloAI').checked;
@@ -222,38 +270,44 @@
   }
   // Accroche pour le mode Aventure (roguelike) : lance une partie contre l'IA avec deux decks donnés
   let ROGUE = null, FOEB = null, HOSTF = '';
-  // Aventure : avantage de départ de l'adversaire (mini-boss, boss…), appliqué une fois la mise en place terminée
-  function foeBonus() { if (!FOEB || FOEB.done || !ROGUE || !S || S.phase === 'SETUP') return; FOEB.done = true; const F = S.players[1]; if (!F) return;
-    for (let k = 0; k < FOEB.mana && F.deck.length; k++) F.mana.push({ id: F.deck.shift(), ex: false });
-    for (let k = 0; k < FOEB.cards && F.deck.length; k++) F.hand.push(F.deck.shift());
-    const t = [FOEB.mana ? '+' + FOEB.mana + (LANG === 'en' ? ' Mana Orb' + (FOEB.mana > 1 ? 's' : '') : ' Orbe' + (FOEB.mana > 1 ? 's' : '') + ' de mana') : '', FOEB.cards ? '+' + FOEB.cards + (LANG === 'en' ? ' card' + (FOEB.cards > 1 ? 's' : '') + ' in hand' : ' carte' + (FOEB.cards > 1 ? 's' : '') + ' en main') : ''].filter(Boolean).join(', ');
-    S.log.push({ d: S.day, m: (LANG === 'en' ? '⚔️ Opponent’s edge: ' : '⚔️ Avantage de l’adversaire : ') + t + '.' }); }
+  // Aventure : ce que chaque camp a en plus au départ (adversaire : menace ; moi : bénédictions, rencontres), donné une fois la mise en place terminée
+  function foeBonus() { if (!FOEB || FOEB.done || !ROGUE || !S || S.phase === 'SETUP') return; FOEB.done = true; const en = LANG === 'en';
+    const give = (p, b, t) => { const X = S.players[p]; if (!X || !b || !(b.mana | 0 || b.cards | 0)) return;
+      for (let k = 0; k < (b.mana | 0) && X.deck.length; k++) X.mana.push({ id: X.deck.shift(), ex: false });
+      for (let k = 0; k < (b.cards | 0) && X.deck.length; k++) X.hand.push(X.deck.shift());
+      const w = [b.mana ? '+' + b.mana + (en ? ' Mana Orb' + (b.mana > 1 ? 's' : '') : ' Orbe' + (b.mana > 1 ? 's' : '') + ' de mana') : '', b.cards ? '+' + b.cards + (en ? ' card' + (b.cards > 1 ? 's' : '') + ' in hand' : ' carte' + (b.cards > 1 ? 's' : '') + ' en main') : ''].filter(Boolean).join(', ');
+      S.log.push({ d: S.day, m: t + w + '.' }); };
+    give(1, FOEB, en ? '⚔️ Opponent’s edge: ' : '⚔️ Avantage de l’adversaire : '); give(0, FOEB.mine, en ? '✨ You start with ' : '✨ Tu commences avec '); }
   window.AltPlay = { get DB() { return DB; }, get STARTERS() { return STARTERS; }, E, get LANG() { return LANG; }, cardImg: ref => imgOld({ ref, id: 'rg' }),
-    start(a, b, na, nb, onEnd, foeBonus) { ROGUE = onEnd; TUTG = false; ADV = foeBonus && foeBonus.adv || null; FOELV = foeBonus && foeBonus.lv != null ? foeBonus.lv : 1; FOEB = foeBonus && (foeBonus.mana || foeBonus.cards) ? { mana: foeBonus.mana | 0, cards: foeBonus.cards | 0, done: false } : null; mode = 'ai'; me = 0; decksUsed = [a, b]; addArt(a.art); addArt(b.art); names = [na, nb]; for (const d of [a, b]) for (const c of Object.values(d.uq || {})) DB[c.r] = c;
+    start(a, b, na, nb, onEnd, foeBonus) { ROGUE = onEnd; TUTG = false; ADV = foeBonus && foeBonus.adv || null; FOELV = foeBonus && foeBonus.lv != null ? foeBonus.lv : 1; { const m = foeBonus && foeBonus.mine || {}; FOEB = foeBonus && (foeBonus.mana || foeBonus.cards || m.mana || m.cards) ? { mana: foeBonus.mana | 0, cards: foeBonus.cards | 0, mine: { mana: m.mana | 0, cards: m.cards | 0 }, done: false } : null; } mode = 'ai'; me = 0; decksUsed = [a, b]; addArt(a.art); addArt(b.art); names = [na, nb]; for (const d of [a, b]) for (const c of Object.values(d.uq || {})) DB[c.r] = c;
       S = E.newGame({}); E.addPlayer(S, 0, na, a, DB); E.addPlayer(S, 1, nb, b, DB); E.advance(S, DB); sel = null; hist = []; $('bSwitch').classList.add('hidden'); setConn('Aventure'); showGame(); push(); },
     // Combat d'Aventure gardé en cours de route
-    saved: () => { const g = savedGame(GK + '-adv'); return g && g.adv ? g.adv : null; }, resume: onEnd => resumeGame(GK + '-adv', onEnd) };
+    saved: (slot = '') => { const g = savedGame(GK + '-adv' + slot); return g && g.adv ? g.adv : null; }, resume: (onEnd, slot = '') => resumeGame(GK + '-adv' + slot, onEnd),
+    // Combat terminé dont la page a été fermée avant « Continuer »
+    ended: (slot = '') => store.get(GK + '-fin' + slot, null), endSeen: (slot = '') => { try { localStorage.removeItem(GK + '-fin' + slot); } catch (e) { } },
+    get busy() { return !!V && mode; }, get inRun() { return !!ROGUE; }, leave: () => leave(), stopSeek: () => stopSeek(), relist: () => renderResume(), flash: (m, ok) => flash(m, ok) };
   function rematch() {
     if (mode === 'guest') { net.send({ type: 'rematch' }); return; }
-    if (!decksUsed[1]) return;
+    if (!decksUsed[1]) return; if (BO && Math.max(...BO.w) * 2 > BO.n) BO.w = [0, 0]; if (CLK) CLK = { max: CLK.max, left: [CLK.max, CLK.max], on: [false, false], t: Date.now() };
     S = E.newGame({}); E.addPlayer(S, 0, names[0], decksUsed[0], DB); E.addPlayer(S, 1, names[1], decksUsed[1], DB); E.advance(S, DB); sel = null; hist = []; push();
   }
 
   // ---------- Partie en cours, gardée sur l'appareil ----------
   // Un téléphone recharge souvent la page quand on change d'appli : la partie est notée à chaque action, et se reprend là où elle en était
   const GK = 'alt-bi-game'; let GCODE = '', TUTG = false, ADV = null;
-  const gkey = () => GK + (ROGUE ? '-adv' : ''), dropGame = k => { try { localStorage.removeItem(k || gkey()); } catch (e) { } };
+  const gkey = () => GK + (ROGUE ? '-adv' + (ADV && ADV.slot || '') : ''), dropGame = k => { try { localStorage.removeItem(k || gkey()); } catch (e) { } };
   function keepGame() {
-    if (TUTG || !S || !['ai', 'solo', 'host'].includes(mode) || !S.players[1]) return; if (S.step === 'END') { dropGame(); return; }
-    const uq = {}; for (const id in S.cards) { const r = S.cards[id].ref, d = DB[r]; if (d && d.u && !uq[r]) { uq[r] = {}; for (const k in d) if (k[0] !== '_') uq[r][k] = d[k]; } }
-    store.set(gkey(), { v: 1, t: Date.now(), mode, me, names, S, uq, decks: decksUsed, art: ART, ail: AIL, lv: FOELV, bonus: FOEB, code: GCODE, fmt: HOSTF, adv: ROGUE ? ADV : null });
+    if (TUTG || !S || !['ai', 'solo', 'host'].includes(mode) || !S.players[1]) return; if (S.step === 'END') { dropGame(); if (ROGUE && ADV) store.set(GK + '-fin' + (ADV.slot || ''), { adv: ADV, won: S.winner === me, day: S.day }); return; }
+    const uq = {}; for (const id in S.cards) { const r = S.cards[id].ref, d = DB[r]; if (d && (d.u || d.pw) && !uq[r]) { uq[r] = {}; for (const k in d) if (k[0] !== '_') uq[r][k] = d[k]; } }
+    store.set(gkey(), { v: 1, t: Date.now(), mode, me, names, S, uq, decks: decksUsed, art: ART, ail: AIL, lv: FOELV, bonus: FOEB, code: GCODE, fmt: HOSTF, clk: mode === 'host' ? CLK : null, bo: mode === 'host' ? BO : null, adv: ROGUE ? ADV : null });
   }
   function savedGame(k) { const g = store.get(k, null); return g && g.v === 1 && g.S && g.S.players && g.S.players[1] && Date.now() - g.t < 4 * 864e5 ? g : null; }
   function resumeGame(k, onEnd) {
+    stopSeek();
     const g = savedGame(k); if (!g) { renderResume(); return false; }
     try {
-      for (const c of Object.values(g.uq || {})) if (/^ALT_[A-Z0-9]+_[AB]_[A-Z]{2}_\d+_U_\d+$/.test(c.r || '')) DB[c.r] = c;
-      ROGUE = onEnd || null; ADV = g.adv; FOELV = g.lv; FOEB = g.bonus; AIL = g.ail; HOSTF = g.fmt || ''; GCODE = g.code || ''; TUTG = false; mode = g.mode; me = g.me; names = g.names; decksUsed = g.decks; addArt(g.art); S = g.S; V = null; sel = null; hist = []; FR = []; pick = new Set(); keep = { R: new Set(), L: new Set() };
+      for (const c of Object.values(g.uq || {})) if (/^ALT_[A-Z0-9]+_[AB]_[A-Z]{2}_\d+_(U_\d+|C[+A-Za-z]+)$/.test(c.r || '')) DB[c.r] = c;
+      ROGUE = onEnd || null; ADV = g.adv; FOELV = g.lv; FOEB = g.bonus; AIL = g.ail; HOSTF = g.fmt || ''; CLK = g.clk ? Object.assign(g.clk, { t: Date.now() }) : null; BO = g.bo || null; GCODE = g.code || ''; TUTG = false; mode = g.mode; me = g.me; names = g.names; decksUsed = g.decks; addArt(g.art); S = g.S; V = null; sel = null; hist = []; FR = []; pick = new Set(); keep = { R: new Set(), L: new Set() };
       $('bSwitch').classList.toggle('hidden', mode !== 'solo'); setConn(ROGUE ? 'Aventure' : mode === 'ai' ? 'Contre l’ordinateur' : mode === 'solo' ? 'Partie d’essai' : 'En attente de l’adversaire…');
       if (mode === 'host') openHost(GCODE, 8); showGame(); push(); return true;
     } catch (e) { console.warn('reprise', e); dropGame(k); leave(); flash('Cette partie ne peut plus être reprise.'); return false; }
@@ -261,15 +315,17 @@
   // Retour au salon : la partie reste gardée (en ligne aussi, avec le même code)
   function leave() {
     clearTimeout(aiT); clearTimeout(RJT); if (SEQ) { clearTimeout(SEQ.t); SEQ = null; } document.body.removeAttribute('data-seq'); document.body.classList.remove('sideopen', 'mixview', 'rsvview', 'arrows', 'lost');
+    waitBox(); if (SEAL) { SEAL = null; AltSealed.close(); $('rogue').classList.add('hidden'); document.body.classList.remove('rgon'); }
     const n = net, adv = ROGUE && ADV; net = null; mode = null; S = null; V = null; sel = null; ASKM = null; ROGUE = null; hist = []; FR = []; if (n) try { n.close(); } catch (e) { }
     delete document.body.dataset.foe; $('game').classList.add('hidden'); if (adv && window.AltRogue) return AltRogue.screen();   // l'Aventure revient à sa carte
     $('lobby').classList.remove('hidden'); $('lobbyMsg').innerHTML = ''; window.scrollTo(0, 0); renderResume(); const sb = $('statsBox'); if (sb) sb.innerHTML = statsHtml();
   }
   function renderResume() {
     const box = $('resumeBox'); if (!box) return; const en = LANG === 'en', day = g => (en ? 'Day ' : 'Jour ') + Math.max(1, g.S.day), row = (k, t, s) => '<div class="rsm"><button type="button" class="pri" data-resume="' + k + '"><b>▶ ' + t + '</b><small>' + esc(s) + '</small></button><button type="button" data-resumex="' + k + '" aria-label="' + (en ? 'Forget this game' : 'Oublier cette partie') + '">✕</button></div>';
-    let h = ''; const a = savedGame(GK + '-adv'), g = savedGame(GK), q = store.get(GK + '-guest', null);
-    if (a && a.adv && window.AltRogue && AltRogue.canResume(a.adv)) h += row(GK + '-adv', en ? 'Resume your Adventure fight' : 'Reprendre ton combat d’Aventure', (en ? 'Fight ' : 'Combat ') + (a.adv.i + 1) + ' · ' + day(a) + ' · ' + (en ? 'vs ' : 'contre ') + a.names[1]);
-    if (g) h += row(GK, en ? 'Resume your game' : 'Reprendre ta partie', day(g) + ' · ' + (g.mode === 'ai' ? (en ? 'vs the computer' : 'contre l’ordinateur') : g.mode === 'solo' ? (en ? 'both sides' : 'les deux côtés') : (en ? 'online vs ' : 'en ligne contre ') + g.names[1] + ' · code ' + g.code));
+    let h = ''; const g = savedGame(GK), q = store.get(GK + '-guest', null);
+    for (const sl of ['', '-jour']) { const a = savedGame(GK + '-adv' + sl); if (a && a.adv && window.AltRogue && AltRogue.canResume(a.adv, sl)) h += row(GK + '-adv' + sl, sl ? (en ? 'Resume your daily adventure' : 'Reprendre l’aventure du jour') : en ? 'Resume your Adventure fight' : 'Reprendre ton combat d’Aventure', (en ? 'Step ' : 'Étape ') + (a.adv.i + 1) + ' · ' + day(a) + ' · ' + (en ? 'vs ' : 'contre ') + pn(a.names[1])); }
+    if (g) h += row(GK, en ? 'Resume your game' : 'Reprendre ta partie', day(g) + ' · ' + (g.mode === 'ai' ? (en ? 'vs the computer' : 'contre l’ordinateur') : g.mode === 'solo' ? (en ? 'both sides' : 'les deux côtés') : (en ? 'online vs ' : 'en ligne contre ') + pn(g.names[1]) + ' · code ' + g.code));
+    const sl0 = store.get(GK + '-seal', null); if (sl0 && sl0.code && sl0.name && Date.now() - sl0.t < 6 * 36e5) h += row(GK + '-seal', en ? 'Resume your sealed game' : 'Reprendre ton scellé', (en ? 'vs ' : 'contre ') + pn(sl0.name) + ' · code ' + sl0.code);
     if (q && q.code && Date.now() - q.t < 864e5) h += row(GK + '-guest', en ? 'Go back to your online game' : 'Revenir dans ta partie en ligne', 'Code ' + q.code);
     box.innerHTML = h; box.hidden = !h;
   }
@@ -296,11 +352,25 @@
     if (mode === 'guest') { net.send({ type: 'act', a }); return; }
     const err = applyAct(me, a); if (err) flash(err); push();
   }
+  // ---------- Minuteur et meilleur des trois : réglés et tenus par celui qui crée la partie ----------
+  // CLK : temps de réflexion restant de chacun (ms), qui le dépense en ce moment, et depuis quand. BO : manches gagnées
+  let CLK = null, BO = null;
+  function onClock() { const P = S.players; if (!P[1] || S.step === 'END') return [false, false]; const c = S.choices && S.choices[0]; if (c) return [c.p === 0, c.p === 1]; if (S.step === 'AFTERNOON') return [S.turn === 0, S.turn === 1]; return [0, 1].map(p => !S.ready[p] && (S.step !== 'CLEANUP' || P[p].reserve.length > P[p].rl || P[p].lm.length > P[p].ll)); }
+  function clockTick() {
+    if (!CLK || !S || mode !== 'host') return; const n = Date.now(); [0, 1].forEach(p => { if (CLK.on[p]) CLK.left[p] = Math.max(0, CLK.left[p] - (n - CLK.t)); }); CLK.t = n; CLK.on = onClock();
+    const out = [0, 1].find(p => S.players[p] && S.step !== 'END' && CLK.left[p] <= 0); if (out != null) { S.winner = 1 - out; S.step = 'END'; S.choices = []; S.log.push({ d: S.day, m: S.players[out].name + ' n’a plus de temps : ' + S.players[1 - out].name + ' gagne la partie.' }); return true; }
+  }
+  setInterval(() => { if (CLK && mode === 'host' && S && S.players[1] && S.step !== 'END' && clockTick()) push(); }, 1000);
+  const clkTxt = ms => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  // Le compte à rebours affiché tourne tout seul entre deux nouvelles de l'hôte
+  function clkShow() { const x = V && V.x && V.x.clk; document.querySelectorAll('#game .clk').forEach(e => { if (!x) return; const p = +e.dataset.p, ms = Math.max(0, x.left[p] - (x.on[p] && V.step !== 'END' ? Date.now() - V.xt : 0)); e.textContent = clkTxt(ms); e.classList.toggle('run', !!x.on[p]); e.classList.toggle('low', ms < 120000); }); }
+  setInterval(clkShow, 500);
+  function extras(v) { v.x = { clk: CLK && { left: CLK.left.slice(), on: CLK.on.slice() }, bo: BO && { n: BO.n, w: BO.w.slice() } }; v.xt = Date.now(); return v; }
   function push() {
-    foeBonus(); keepGame(); const fr = FR; FR = [];
+    foeBonus(); if (mode === 'host') { clockTick(); if (S.step === 'END' && BO && !S.counted && S.winner != null) { S.counted = 1; BO.w[S.winner]++; } } keepGame(); const fr = FR; FR = [];
     const mk = q => fr.map(f => { const s = JSON.parse(f.s); s.choices = []; const v = E.view(s, q); v.log = v.log.slice(-80); return { l: f.l, x: f.x, v }; });
-    if (mode === 'host' && net && S.players[1]) { const uq = {}; for (const k in DB) if (DB[k].u) uq[k] = DB[k]; net.send({ type: 'state', v: E.view(S, 1), uq, art: ART, seq: mk(1) }); }
-    present(mk(me), E.view(S, me));
+    if (mode === 'host' && net && S.players[1]) { const uq = {}; for (const k in DB) if (DB[k].u) uq[k] = DB[k]; net.send({ type: 'state', v: extras(E.view(S, 1)), uq, art: ART, seq: mk(1) }); }
+    present(mk(me), mode === 'host' ? extras(E.view(S, me)) : E.view(S, me));
   }
   // Montre les étapes l'une après l'autre (carte posée → effets ; Crépuscule → Nuit → Matin), puis l'état final. Un clic n'importe où passe à la suite.
   let SEQ = null;
@@ -350,7 +420,7 @@
   function preload() { if (PREL || !V) return; PREL = 1; const refs = new Set(); for (const d of mode === 'ai' || mode === 'solo' ? decksUsed : [decksUsed[me]]) if (d) { refs.add(d.hero); Object.keys(d.cards || {}).forEach(r => refs.add(r)); }
     const L = [...refs].filter(r => DB[r]).map(r => IMG(DB[r].u ? uqBase(AltUniques.familyOf(r), DB[r].f, DB) : r)).concat(['img/ui/scan/cardback.webp']); let i = 0; const nx = () => { const u = L[i++]; if (!u) { setTimeout(() => PREL = null, 1000); return; } const m = new Image(); m.onload = m.onerror = nx; m.src = u; }; for (let k = 0; k < 4; k++) nx(); }
   // Une connexion perdue se voit aussi sur téléphone (bandeau en haut de la table)
-  function setConn(t) { $('conn').textContent = t; document.body.classList.toggle('lost', /^(Connexion perdue|Adversaire déconnecté|Partie reprise)/.test(t)); }
+  function setConn(t) { if (SEAL && AltSealed.on && t !== $('conn').textContent && /^(Connexion perdue|Adversaire (dé)?connecté|Connecté)/.test(t)) flash(t, /^(Adversaire connecté|Connecté)/.test(t)); $('conn').textContent = t; document.body.classList.toggle('lost', /^(Connexion perdue|Adversaire déconnecté|Partie reprise)/.test(t)); }
   // Petit message au-dessus de la zone de jeu (« Pas assez de mana »…)
   let flashT; function flash(m, ok) { let t = $('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); } t.textContent = LANG === 'en' ? LG.tr(m) : m; t.classList.remove('on'); t.classList.toggle('ok', !!ok); void t.offsetWidth; t.classList.add('on'); clearTimeout(flashT); flashT = setTimeout(() => t.classList.remove('on'), 2600); }
 
@@ -387,7 +457,10 @@
   const KWN = { tough: ['Coriace ', 'Tough '], defender: ['Défenseur', 'Defender'], eternal: ['Éternel', 'Eternal'], seasoned: ['Aguerri', 'Seasoned'], gigantic: ['Gigantesque', 'Gigantic'] };
   const KWS = { tough: ['C', 'T'], defender: ['Déf.', 'Def.'], eternal: ['Ét.', 'Et.'], seasoned: ['Ag.', 'Se.'], gigantic: ['Gig.', 'Gig.'] };   // version courte, quand les cartes se chevauchent
   const kwLab = (x, s) => ((s ? KWS : KWN)[x.w] || [x.w, x.w])[LANG === 'en' ? 1 : 0] + (x.w === 'tough' ? x.n : '');
-  const kwNote = id => GKW[id] ? '<div class="zkw" data-noi18n>' + GKW[id].map(x => { const by = [...new Set(x.by.map(b => card(b) ? (card(b).tok ? tokName(card(b).tok.n) : NM(DB[card(b).ref])) : '').filter(Boolean))]; return '<span><b>' + kwLab(x) + '</b> ' + '· ' + (by.length ? esc(by.join(', ')) : LANG === 'en' ? 'for today' : 'pour aujourd’hui') + '</span>'; }).join('') + '</div>' : '';
+  // Aventure : la règle en plus d'un héros (pouvoir du boss, mes bénédictions), écrite sous sa carte en grand
+  const pwOf = id => { const c = card(id), d = c && !c.tok && DB[c.ref]; return d && d.pw || null; };
+  const pwNote = id => { const L = pwOf(id), e = LANG === 'en' ? 1 : 0; return L ? '<div class="zkw zpw" data-noi18n>' + L.map(x => '<span>' + x.ic + ' <b>' + esc(x.t[e]) + '</b> · ' + esc(x.d[e]) + '</span>').join('') + '</div>' : ''; };
+  const kwNote = id => pwOf(id) ? pwNote(id) : GKW[id] ? '<div class="zkw" data-noi18n>' + GKW[id].map(x => { const by = [...new Set(x.by.map(b => card(b) ? (card(b).tok ? tokName(card(b).tok.n) : NM(DB[card(b).ref])) : '').filter(Boolean))]; return '<span><b>' + kwLab(x) + '</b> ' + '· ' + (by.length ? esc(by.join(', ')) : LANG === 'en' ? 'for today' : 'pour aujourd’hui') + '</span>'; }).join('') + '</div>' : '';
   let GLOW = new Set();
   function computeGlow() {
     GLOW = new Set(); if (!V) return;
@@ -407,7 +480,7 @@
     const P = V.players[me]; const drag = P && c.owner === me && (P.hand.includes(id) || P.reserve.includes(id));
     const Z = locate(id), tg = isTarget(id), more = tg && CH().kind === 'flt' ? E.toughOf(V, CH(), id, DB) : 0;
     const qk = Z && Z.p === me && ['hero', 'lm', 'exp'].includes(Z.z) && myTurn() && E.quicks(V, me, id, DB).some(q => !q.err && q.auto);
-    return '<div class="c' + (c.ex ? ' ex' : '') + (qk ? ' qk' : '') + (sel === id || k ? ' sel' : '') + (tossed ? ' toss' : '') + (tg ? ' tgt' : '') + (GLOW.has(id) ? ' trig' : '') + '" data-id="' + esc(id) + '" data-z="' + (Z ? Z.z + Z.p + (Z.e || '') : '') + '"' + (drag ? ' draggable="true"' : '') + '>' + img(c) + stats + (st.length ? '<div class="st">' + st.map(x => '<i title="' + x[1] + '">' + x[0] + '</i>').join('') + '</div>' : '') + (b.length ? '<div class="bd">' + b.map(x => '<b' + (/^\+/.test(x) ? ' class="bst"' : '') + '>' + esc(x) + '</b>').join('') + '</div>' : '') + (GKW[id] ? '<div class="kwg" data-noi18n>' + GKW[id].map(x => '<b data-s="' + kwLab(x, 1) + '"><span>' + kwLab(x) + '</span></b>').join('') + '</div>' : '') + (more ? '<span class="tcost" title="' + (LANG === 'en' ? 'Tough: ' + more + ' more mana to target it' : 'Coriace : ' + more + ' mana de plus pour la cibler') + '">+' + more + '</span>' : '') + '</div>';
+    return '<div class="c' + (c.ex ? ' ex' : '') + (qk ? ' qk' : '') + (sel === id || k ? ' sel' : '') + (tossed ? ' toss' : '') + (tg ? ' tgt' : '') + (GLOW.has(id) ? ' trig' : '') + '" data-id="' + esc(id) + '" data-z="' + (Z ? Z.z + Z.p + (Z.e || '') : '') + '"' + (drag ? ' draggable="true"' : '') + '>' + img(c) + stats + (st.length ? '<div class="st">' + st.map(x => '<i title="' + x[1] + '">' + x[0] + '</i>').join('') + '</div>' : '') + (b.length ? '<div class="bd">' + b.map(x => '<b' + (/^\+/.test(x) ? ' class="bst"' : '') + '>' + esc(x) + '</b>').join('') + '</div>' : '') + (pwOf(id) ? '<div class="kwg pwg" data-noi18n><b>' + pwOf(id).map(x => x.ic).join('') + '</b></div>' : '') + (GKW[id] ? '<div class="kwg" data-noi18n>' + GKW[id].map(x => '<b data-s="' + kwLab(x, 1) + '"><span>' + kwLab(x) + '</span></b>').join('') + '</div>' : '') + (more ? '<span class="tcost" title="' + (LANG === 'en' ? 'Tough: ' + more + ' more mana to target it' : 'Coriace : ' + more + ' mana de plus pour la cibler') + '">+' + more + '</span>' : '') + '</div>';
   }
   // À moi de jouer une carte, rien d'autre en cours
   const myTurn = () => !!(V && V.step === 'AFTERNOON' && V.turn === me && !(V.passed && V.passed[me]) && !CH() && V.winner == null);
@@ -457,14 +530,15 @@
   function endScreen() {
     let b = $('endBox'); if (!V || V.step !== 'END' || SEQ) { if (b) b.remove(); if (V && V.step !== 'END') endOff = false; return; } if (b || endOff || V.winner == null) return;
     const en = LANG === 'en', solo = mode === 'solo', w = V.winner, win = solo || w === me, P = V.players[me], O = V.players[1 - me], hero = X => DB[card(X.hero).ref], mix = (c, k) => 'color-mix(in srgb,' + c + ' ' + k + '%,#fff)', cm = FC[hero(P).f], co = FC[hero(O).f];
+    const bo = V.x && V.x.bo, boEnd = bo && Math.max(...bo.w) * 2 > bo.n;
     const R = [[0, 0]].concat(V.race || []), n = R.length, W = 300, H = 92, mx = Math.max(4, ...R.flat()), px = i => 12 + i * (W - 24) / Math.max(1, n - 1), py = v => H - 16 - v / mx * (H - 34), last = R[n - 1];
     const line = (k, c, dy) => '<polyline points="' + R.map((r, i) => px(i).toFixed(1) + ',' + (py(r[k]) + dy).toFixed(1)).join(' ') + '" fill="none" stroke="' + c + '" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>' + R.map((r, i) => i ? '<circle cx="' + px(i).toFixed(1) + '" cy="' + (py(r[k]) + dy).toFixed(1) + '" r="3.4" fill="' + c + '"/>' : '').join('');
     const best = Object.entries(V.mv || {}).filter(([k]) => +k[0] === w).sort((a, z) => z[1][0] - a[1][0] || z[1][1] - a[1][1])[0], B = best && best[1][0] > 1 ? DB[best[0].slice(1)] : null;
     b = document.createElement('div'); b.id = 'endBox'; b.className = win ? 'win' : 'lose'; b.dataset.noi18n = '';
-    b.innerHTML = '<div class="eb"><div class="ehero"><span class="eray"></span><i style="background-image:url(\'' + IMG(hero(V.players[w]).r, 1) + '\');--fc:' + FC[hero(V.players[w]).f] + '"></i></div><h2>' + (win ? (en ? 'Victory' : 'Victoire') : (en ? 'Defeat' : 'Défaite')) + '</h2><p>' + (solo ? esc(V.players[w].name) : (en ? 'vs ' : 'contre ') + esc(O.name)) + ' · ' + (en ? 'day ' : 'jour ') + V.day + '</p>' +
+    b.innerHTML = '<div class="eb"><div class="ehero"><span class="eray"></span><i style="background-image:url(\'' + IMG(hero(V.players[w]).r, 1) + '\');--fc:' + FC[hero(V.players[w]).f] + '"></i></div><h2>' + (win ? (en ? 'Victory' : 'Victoire') : (en ? 'Defeat' : 'Défaite')) + '</h2>' + (bo ? '<p class="ebo">' + (boEnd ? (win ? (en ? 'You win the match' : 'Tu gagnes le match') : (en ? 'You lose the match' : 'Tu perds le match')) : (en ? 'Best of three' : 'Meilleur des trois')) + ' <b>' + bo.w[me] + ' – ' + bo.w[1 - me] + '</b></p>' : '') + '<p>' + (solo ? esc(pn(V.players[w].name)) : (en ? 'vs ' : 'contre ') + esc(pn(O.name))) + ' · ' + (en ? 'day ' : 'jour ') + V.day + '</p>' +
       (n > 2 ? '<div class="erace"><span><b style="color:' + mix(cm, 55) + '">' + esc(P.name) + ' ' + last[me] + '</b><small>' + (en ? 'regions crossed' : 'régions franchies') + '</small><b style="color:' + mix(co, 55) + '">' + last[1 - me] + ' ' + esc(O.name) + '</b></span><svg viewBox="0 0 ' + W + ' ' + H + '">' + line(1 - me, mix(co, 70), 1.2) + line(me, mix(cm, 70), -1.2) + R.map((r, i) => i ? '<text x="' + px(i).toFixed(1) + '" y="' + (H - 2) + '" text-anchor="middle">' + i + '</text>' : '').join('') + '</svg></div>' : '') +
       (B ? '<div class="emvp"><img alt="" src="' + IMG(B.r, 1) + '"><span><small>' + (en ? 'Card of the match' : 'La carte du match') + '</small><b>' + esc(NM(B)) + '</b><em>' + (en ? best[1][0] + ' moves forward with it' : best[1][0] + ' avancées avec elle') + '</em></span></div>' : '') +
-      '<div class="ebt' + (ROGUE ? '' : ' e3') + '"><button data-endv="1">' + (en ? 'Table' : ROGUE ? 'Voir la table' : 'La table') + '</button>' + (ROGUE ? '' : '<button data-do="leave">' + (en ? 'Lobby' : 'Salon') + '</button>') + '<button class="pri" data-do="' + (ROGUE ? 'rogueEnd' : 'rematch') + '">' + (ROGUE ? (en ? 'Continue' : 'Continuer l’aventure') : (en ? 'Rematch' : 'Revanche')) + '</button></div></div>';
+      '<div class="ebt' + (ROGUE ? '' : ' e3') + '"><button data-endv="1">' + (en ? 'Table' : ROGUE ? 'Voir la table' : 'La table') + '</button>' + (ROGUE ? '' : '<button data-do="leave">' + (en ? 'Lobby' : 'Salon') + '</button>') + '<button class="pri" data-do="' + (ROGUE ? 'rogueEnd' : 'rematch') + '">' + (ROGUE ? (en ? 'Continue' : 'Continuer l’aventure') : bo && !boEnd ? (en ? 'Next game' : 'Manche suivante') : (en ? 'Rematch' : 'Revanche')) + '</button></div></div>';
     FX.stop(); $('game').appendChild(b); b.querySelector('[data-endv]').onclick = e => { e.stopPropagation(); endOff = true; b.remove(); };
   }
   function clearPreview() { document.querySelectorAll('.tot.prev').forEach(el => { el.innerHTML = el.dataset.orig || el.innerHTML; el.classList.remove('prev', 'ph'); }); }
@@ -484,7 +558,7 @@
       const adv2 = dusk && dusk[p + e];
       return '<div class="zone exp e' + e + (mine ? ' mine' : '') + (will ? ' willz' : '') + (adv2 ? ' goes' : '') + '"' + (mine ? ' data-drop="' + e + '"' : '') + '><h3 class="xh"><span class="xstats"><span class="tot" id="tot-' + p + e + '">' + tot + '</span>' + badge + (asc ? '<span class="asc" title="Expédition élevée">⇑</span>' : '') + '</span><span class="xname">' + (e === 'H' ? 'Héros' : 'Compagnon') + '</span><span class="xarr"><button class="mini" data-pos="' + p + ',' + e + ',' + (e === 'C' ? 1 : -1) + '" title="' + (e === 'C' ? 'Avancer' : 'Reculer') + ' l’expédition">◀</button><button class="mini" data-pos="' + p + ',' + e + ',' + (e === 'C' ? -1 : 1) + '" title="' + (e === 'C' ? 'Reculer' : 'Avancer') + ' l’expédition">▶</button></span></h3><div class="cards">' + cardsEl(X.exp[e]) + '</div></div>';
     };
-    const hn = '<span class="hname" style="--fc:' + (FC[(DB[(card(X.hero) || {}).ref] || {}).f] || 'inherit') + '">' + esc(X.name) + '</span>';
+    const hn = '<span class="hname" style="--fc:' + (FC[(DB[(card(X.hero) || {}).ref] || {}).f] || 'inherit') + '">' + esc(X.name) + '</span>' + (V.x && V.x.clk ? '<span class="clk" data-p="' + p + '" data-noi18n>' + clkTxt(V.x.clk.left[p]) + '</span>' : '');
     return zone('H') + '<div class="herocol' + (mine ? ' mine' : '') + '">' + (mine ? hn : '') + '<div class="herowrap">' + (X.hero ? cardEl(X.hero) : '') + '<span class="pass' + (V.passed && V.passed[p] ? ' done' : '') + '" title="' + (V.passed && V.passed[p] ? 'A passé : ne joue plus de cartes aujourd’hui' : 'Peut encore jouer des cartes') + '"><img class="pf" src="img/ui/scan/pass_blue.webp" alt=""><img class="pb" src="img/ui/scan/pass_gold.webp" alt=""></span>' + '</div>' + (mine ? '' : hn + '<span class="ofan2">' + backs(X.handCount || 0, 'fback') + '</span>') + '</div>' + zone('C');
   }
   const slots = n => n > 0 ? '<i class="slot"></i>'.repeat(Math.min(n, 4)) : '';
@@ -552,7 +626,7 @@
     let t = esc(m); const cd = [];
     for (const [n, k] of (r || []).concat(TOKENS.map(x => '_' + x.en)).map(k => [esc(refName(k)), k]).filter(x => x[0]).sort((a, b) => b[0].length - a[0].length)) if (t.includes(n)) { t = t.split(n).join('\u0001' + cd.length + '\u0001'); cd.push('<b class="lgc" data-lc="' + esc(k) + '" role="button" tabindex="0">' + n + '</b>'); }
     const names = V.players.map((X, p) => X ? [esc(X.name), p] : null).filter(Boolean).sort((a, b) => b[0].length - a[0].length);
-    const ph = []; names.forEach(([n, p], i) => { if (!n) return; t = t.split(n).join('\u0000' + i + '\u0000'); ph[i] = '<b class="' + (p === me ? 'who-me' : 'who-op') + '">' + n + '</b>'; });
+    const ph = []; names.forEach(([n, p], i) => { if (!n) return; t = t.split(n).join('\u0000' + i + '\u0000'); ph[i] = '<b class="' + (p === me ? 'who-me' : 'who-op') + '">' + pn(n) + '</b>'; });
     t = t.replace(/\u0000(\d+)\u0000/g, (x, i) => ph[+i]);
     if (/^\s*→/.test(m)) t = t.replace(/^\s*→\s*/, '').replace(/^(<b[^>]*>)?([a-zà-ÿ])/, (x, a, b) => (a || '') + b.toUpperCase());
     t = t.replace(/(\d+) (carte|boost|compteur|mana|terrain)\(s\)/g, (x, n, w) => n + ' ' + w + (+n > 1 && w !== 'mana' ? 's' : '')).replace(/\bredressé\(s\)/g, 'redressé');
@@ -968,8 +1042,8 @@
         else if (k === 'mana') { const ids = [...pick]; pick = new Set(); dispatch({ type: 'toManaMany', ids }); }
         else if (k === 'rematch') rematch();
         else if (k === 'leave') { const on = V && V.step !== 'END' && !TUTG && (mode === 'guest' || (S && S.players[1])); const a = !!ROGUE; leave(); if (on) flash(a ? 'Combat gardé : tu peux le reprendre quand tu veux.' : 'Partie gardée : tu peux la reprendre au salon.', 1); }
-        else if (k === 'rogueQuit') { if (!ROGUE) return; AltAsk.yes('Abandonner ce combat ? Il compte comme une défaite.', 'Give up this fight? It counts as a defeat.', ['Abandonner', 'Give up'], 1).then(ok => { const cb = ROGUE; if (!ok || !cb) return; dropGame(); ROGUE = null; mode = null; S = null; V = null; $('game').classList.add('hidden'); cb(false); }); }
-        else if (k === 'rogueEnd') { const cb = ROGUE, w = V.winner === me; ROGUE = null; mode = null; S = null; V = null; $('game').classList.add('hidden'); if (cb) cb(w); }
+        else if (k === 'rogueQuit') { if (!ROGUE) return; AltAsk.yes('Abandonner ce combat ? Il compte comme une défaite.', 'Give up this fight? It counts as a defeat.', ['Abandonner', 'Give up'], 1).then(ok => { const cb = ROGUE, dy = S ? S.day : 0; if (!ok || !cb) return; dropGame(); ROGUE = null; mode = null; S = null; V = null; $('game').classList.add('hidden'); cb(false, dy); }); }
+        else if (k === 'rogueEnd') { const cb = ROGUE, w = V.winner === me, dy = V.day; ROGUE = null; mode = null; S = null; V = null; $('game').classList.add('hidden'); if (cb) cb(w, dy); }
         else if (k === 'cleanup') { const P = V.players[me]; dispatch({ type: 'cleanup', keepR: P.reserve.filter(x => !keep.R.has(x)), keepL: P.lm.filter(x => !keep.L.has(x)) }); keep = { R: new Set(), L: new Set() }; }
         else if (k === 'closeSide') { sideView = 'card'; renderSide(); }
         else if (k === 'mkToken') { const pv = $('tkPre').value; if (pv === 'custom') dispatch({ type: 'token', n: $('tkN').value || 'Jeton', f: +$('tkF').value || 0, m: +$('tkM').value || 0, w: +$('tkW').value || 0, e: $('tkE').value }); else { const t = TOKENS[+pv]; if (t) dispatch({ type: 'token', n: t.en, f: t.p[0], m: t.p[1], w: t.p[2], e: $('tkE').value }); } sideView = 'card'; }

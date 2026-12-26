@@ -40,5 +40,17 @@
       (d, end) => { const i = d.querySelector('input'), er = d.querySelector('.askerr'), go = () => { if (i.value.length < min) { er.hidden = false; er.textContent = T(min + ' caractères minimum.', min + ' characters minimum.'); i.focus(); return; } end(i.value); };
         d.querySelector('.askno').onclick = () => end(null); d.querySelector('.askok').onclick = go; i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }; });
   }
-  root.AltAsk = { yes, say, password };
+  // Deux choix, l'un au-dessus de l'autre : rend 0, 1, ou null si on ferme sans choisir
+  function two(fr, en, a, b) {
+    const t = T(fr, en); if (!root.HTMLDialogElement) return Promise.resolve(root.confirm(t + '\n\nOK : ' + T(a[0], a[1])) ? 0 : 1);
+    return open('<p>' + esc(t) + '</p><div class="askb" style="flex-direction:column"><button type="button" class="askok">' + esc(T(a[0], a[1])) + '</button><button type="button" class="askok">' + esc(T(b[0], b[1])) + '</button></div>',
+      (d, end) => { d.querySelectorAll('button').forEach((x, i) => { x.onclick = () => end(i); }); });
+  }
+  // Une ligne à écrire (pseudo du classement…) : rend le texte, ou null
+  function text(fr, en, val, max, ok) {
+    const t = T(fr, en); if (!root.HTMLDialogElement) { const v = root.prompt(t, val || ''); return Promise.resolve(v && v.trim() ? v.trim().slice(0, max) : null); }
+    return open('<p>' + esc(t) + '</p><input type="text" maxlength="' + max + '" autocomplete="nickname"><div class="askb"><button type="button" class="askno">' + T('Annuler', 'Cancel') + '</button><button type="button" class="askok">' + esc(T(ok[0], ok[1])) + '</button></div>',
+      (d, end) => { const i = d.querySelector('input'), go = () => { const v = i.value.trim(); if (v) end(v.slice(0, max)); else i.focus(); }; i.value = val || ''; d.querySelector('.askno').onclick = () => end(null); d.querySelector('.askok').onclick = go; i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }; });
+  }
+  root.AltAsk = { yes, say, password, two, text };
 })(window);
