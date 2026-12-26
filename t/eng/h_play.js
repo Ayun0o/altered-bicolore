@@ -75,7 +75,8 @@
     (P.pd = P.pd || []).push(subtypesOf(s, id, DBX).concat(String(T).toLowerCase())); s.tc = s.tc || {}; (s.tc.play = s.tc.play || [0, 0])[p]++;
     const al = alsoT(d);
     if (T === 'CHARACTER') {
-      if (/the first character you play each afternoon gains 1 boost/.test(heroX) && s.step === 'AFTERNOON' && P.firstCharDay !== s.day && !(s.day === 1 && /ignore my abilit/.test(heroX))) { P.firstCharDay = s.day; if (addBoost(s, id, 1)) log(s, '→ héros : premier personnage de l’après-midi, ' + cname(s, id, DBX) + ' gagne 1 boost.'); }
+      const f1 = (heroX.match(/the first character you play each afternoon gains 1 boost/g) || []).length;   // deux fois : un héros Muna avec la bénédiction « Bonnes bottes »
+      if (f1 && s.step === 'AFTERNOON' && P.firstCharDay !== s.day && !(s.day === 1 && /ignore my abilit/.test(heroX))) { P.firstCharDay = s.day; const n = addBoost(s, id, f1); if (n) log(s, '→ héros : premier personnage de l’après-midi, ' + cname(s, id, DBX) + ' gagne ' + n + ' boost' + (n > 1 ? 's' : '') + '.'); }
       ev(s, { k: 'join', p, id, e }); ev(s, { k: 'char', p, id, e });
     }
     if (/PERMANENT/.test(T) || /PERMANENT/.test(al)) { ev(s, { k: 'perm', p, id }); ev(s, { k: 'permIn', p, id }); }

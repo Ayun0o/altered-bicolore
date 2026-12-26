@@ -48,6 +48,11 @@ class B:
         self.ctx = self.br.new_context(**opt); routes(self.ctx)
         self.errs = []
 
+    def twin(self, kind='ph', **kw):
+        """Un second appareil dans le même navigateur (stockage à part)."""
+        o = B.__new__(B); o.pw = self.pw; o.br = self.br; opt = dict({'pc': PC, 'ph': PH, 'pcl': PCL}[kind]); opt.update(kw)
+        o.ctx = self.br.new_context(**opt); routes(o.ctx); o.errs = []; o.close = lambda: o.ctx.close(); return o
+
     def page(self, url=None, init=None):
         pg = self.ctx.new_page()
         pg.on('pageerror', lambda e: self.errs.append('JS: ' + str(e)[:300]))
@@ -82,7 +87,7 @@ def setup_mana(pg):
     pg.evaluate("document.querySelector('#prompt button').click()"); pg.wait_for_timeout(3500)
 
 
-HOOK = "window.__T={get S(){return S},set S(v){S=v},get V(){return V},get DB(){return DB},E,push:()=>push(),act:(p,a)=>applyAct(p,a),render:()=>render(),get mode(){return mode},stopAI(){clearTimeout(aiT)},noFR(){FR=[]},seqEnd(){while(SEQ)skipSeq()},get sel(){return sel},set sel(v){sel=v}};\n  window.AltPlay = {"
+HOOK = "window.__T={get S(){return S},set S(v){S=v},get V(){return V},get DB(){return DB},E,push:()=>push(),act:(p,a)=>applyAct(p,a),dispatch:a=>dispatch(a),render:()=>render(),get mode(){return mode},get clk(){return CLK},get bo(){return BO},set bo(v){BO=v},stopAI(){clearTimeout(aiT)},noFR(){FR=[]},seqEnd(){while(SEQ)skipSeq()},get sel(){return sel},set sel(v){sel=v}};\n  window.AltPlay = {"
 
 
 def hook(ctx):
@@ -102,3 +107,12 @@ AUTO = """(cond)=>{const T=window.__T,E=T.E,DB=T.DB;const ok=cond?new Function('
 
 def auto(pg, cond=None):
     return pg.evaluate(AUTO, cond)
+
+
+def hookdeck(ctx):
+    """Accès de test au deckbuilder (jamais dans le site)."""
+    def f(route):
+        src = open('/home/claude/altered-bicolore/index.html', encoding='utf-8').read(); k = 'async function start(){'
+        assert src.count(k) == 1
+        route.fulfill(body=src.replace(k, "window.__D={get decks(){return decks},get cur(){return cur},set cur(v){cur=v},get CARDS(){return CARDS},touch:()=>touch(),render:()=>renderAll(),newDeck:n=>newDeckObj(n),get BY(){return BY}};\n" + k), content_type='text/html; charset=utf-8')
+    ctx.route(re.compile(r'/index\.html'), f)

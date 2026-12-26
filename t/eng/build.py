@@ -67,6 +67,10 @@ pbody=rep(pbody,"label: 'Oui : ' + ({ 'exhaust me': 'm’épuiser', 'sacrifice m
 pbody=rep(pbody,"return [{ k: 'options', n: 1, opts: [{ label: 'Oui'","return [{ k: 'options', n: 1, ask: 1, opts: [{ label: 'Oui'")
 open(D+'adv.txt','w').write(adv); open(D+'act.txt','w').write(act); open(D+'vic.txt','w').write(vic)
 exec(open(D+'patch_adv.py').read())
+# Journal : chaque ligne garde les cartes qu'elle nomme (leur nom s'ouvre en grand quand on le touche)
+newgame=rep(newgame,"  function log(s, m) { s.log.push({ d: s.day, m }); if","  let NAMED = [];   // noms de cartes lus depuis la dernière ligne\n  function log(s, m, o) { const x = { d: s.day, m }, r = []; for (const [n, k] of NAMED) if (!r.includes(k) && m.includes(n)) r.push(k); NAMED = []; if (r.length) x.r = r; if (o) x.o = o; s.log.push(x); if")
+cname=rep(cname,"  function cname(s, id, db) { const c = s.cards[id]; return c ? (c.tok ? c.tok.n : ((db[c.ref] || {}).n || '?')) : '?'; }","  function cname(s, id, db) { const c = s.cards[id], n = c ? (c.tok ? c.tok.n : ((db[c.ref] || {}).n || '?')) : '?'; if (c) { if (NAMED.length > 60) NAMED = NAMED.slice(-20); NAMED.push([n, c.tok ? '_' + c.tok.n : c.ref]); } return n; }")
+act=rep(act,"    const name = id => { const c = s.cards[id]; return c && c.tok ? c.tok.n : ((db[c && c.ref] || {}).n || '?'); };","    const name = id => cname(s, id, db);")
 out=[head,rd('a_base'),newgame,rd('k_do'),mana,distance,"\n",cond,region,expof,ev,fake,rd('c_cond'),"\n",rd('a_uq'),"\n",clauses,pbody,rd('d_np'),"\n",rd('e_parse'),"\n",rd('f_spec'),"\n",rd('m_wrap'),"\n",rd('b_abil'),"\n",rd('g_do'),"\n",rd('l_act'),cname,"\n",rd('h_play'),"\n",rd('i_trig'),"\n",rd('j_phase'),"\n",adv,vic,act,rd('n_end')]
 src=''.join(out)
 import os

@@ -1,0 +1,9 @@
+# Niveau des sons : ceux du navigateur, et les vrais qu'il a gardés (pour régler le volume)
+from h import *
+import base64
+b=B('pc'); pg=b.page('play.html'); D='/home/claude/packs-and-blades/art/sons_gardes_1217/'
+for f in ('carte_1_3','carte_1_10','carte_1_11','des_2_2'):
+    a=base64.b64encode(open(D+f+'.mp3','rb').read()).decode()
+    print(f,pg.evaluate("""async a=>{const u=Uint8Array.from(atob(a),c=>c.charCodeAt(0)).buffer,c=new OfflineAudioContext(1,44100*3,44100),b=await c.decodeAudioData(u),d=b.getChannelData(0);let pk=0,W=441,mx=0,st=-1,en=0;for(let i=0;i+W<d.length;i+=W){let s=0;for(let k=0;k<W;k++){s+=d[i+k]*d[i+k];pk=Math.max(pk,Math.abs(d[i+k]))}s=Math.sqrt(s/W);if(s>.01){if(st<0)st=i;en=i}mx=Math.max(mx,s)}return {duree:+b.duration.toFixed(3),pic:+pk.toFixed(2),rmsMax:+mx.toFixed(3),debut:+(st/44100).toFixed(3),fin:+(en/44100).toFixed(3)}}""",a))
+print('synthétique',pg.evaluate("""async()=>{const c=new OfflineAudioContext(1,44100,44100);const noise=(c,dur)=>{const b=c.createBuffer(1,Math.max(1,c.sampleRate*dur|0),c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const s=c.createBufferSource();s.buffer=b;return s};const burst=(c,t,{dur=.08,f=2500,q=.8,type='bandpass',vol=.12,att=.004}={})=>{const s=noise(c,dur),fl=c.createBiquadFilter(),g=c.createGain();fl.type=type;fl.frequency.value=f;fl.Q.value=q;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+att);g.gain.exponentialRampToValueAtTime(.0008,t+dur);s.connect(fl).connect(g).connect(c.destination);s.start(t);s.stop(t+dur+.02)};burst(c,.1,{dur:.07,f:3200,q:.6,vol:.10});burst(c,.135,{dur:.09,f:900,q:.7,vol:.09,type:'lowpass'});const b=await c.startRendering(),d=b.getChannelData(0);let mx=0,pk=0;for(let i=0;i+441<d.length;i+=441){let s=0;for(let k=0;k<441;k++){s+=d[i+k]*d[i+k];pk=Math.max(pk,Math.abs(d[i+k]))}mx=Math.max(mx,Math.sqrt(s/441))}return {pic:+pk.toFixed(3),rmsMax:+mx.toFixed(4)}}"""))
+b.close()

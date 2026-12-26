@@ -1,0 +1,4 @@
+// Taille d'une partie d'Aventure gardée sur l'appareil, jour par jour
+const R0='/home/claude/altered-bicolore/';require(R0+'js/engine.js');require(R0+'js/ai.js');const E=globalThis.AlteredEngine,A=globalThis.AlteredAI,DB={};for(const c of require(R0+'cards.json'))DB[c.r]=c;E.prep(DB);const st=require(R0+'starters.json');
+let seed=5;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};const s=E.newGame({rnd});E.addPlayer(s,0,'A',st[1],DB,rnd);E.addPlayer(s,1,'B',st[4],DB,rnd);E.advance(s,DB);let d=0,n=0;
+while(s.winner==null&&n++<4000){if(s.day!==d){d=s.day;const j=JSON.stringify(s);console.log('jour',d,(j.length/1024).toFixed(1)+' Ko','journal',s.log.length,(JSON.stringify(s.log).length/1024).toFixed(1)+' Ko')}let x=null;for(const p of[0,1]){const a=A.next(s,p,DB,{lv:1});if(a){if(E.act(s,p,a,DB))E.act(s,p,{type:'pass'},DB);x=1;break}}if(!x)break}

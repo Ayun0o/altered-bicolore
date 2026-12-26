@@ -91,7 +91,7 @@
     if (ch.kind === 'yesno') { if (target === 'yes') run([a]); else log(s, '→ ' + P.name + ' refuse.'); return null; }
     if (none) { if (ch.multi && ch.multi.done > 1) { if (ch.multi.fin && ch.multi.any) run(ch.multi.fin); return null; } if (!ch.quiet) log(s, '→ ' + P.name + ' ne choisit rien.'); if (ch.els) run(ch.els); return null; }
     if (ch.kind === 'option') {
-      const i = +target, o = ch.opts[i]; if (!o) return 'Option invalide'; log(s, '→ ' + P.name + ' choisit : ' + o.label);
+      const i = +target, o = ch.opts[i]; if (!o) return 'Option invalide'; log(s, '→ ' + P.name + ' choisit : ' + o.label, o.bi != null && ch.ci ? { ci: ch.ci, bi: o.bi } : null);
       const rest = ch.rep ? ch.opts : ch.opts.filter((x, k) => k !== i); run(o.acts);
       if (ch.left > 1 && rest.length && !o.stop) s.choices.push(Object.assign({}, ch, { opts: rest, left: ch.left - 1 })); return null;
     }
