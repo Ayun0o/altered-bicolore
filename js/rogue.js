@@ -65,10 +65,18 @@
   function record(run) { if (!run || run.counted) return; const S = loadStats(), w = run.log.filter(x => x.won).length, key = (run.tal ? 't:' : '') + run.f, o = S[key] || { runs: 0, wins: 0, best: 0, fights: 0 };
     o.runs++; if (run.over === 'win') o.wins++; o.best = Math.max(o.best, w); o.fights += w; S[key] = o; try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) { } run.counted = true;
     const C = window.AltCloud; if (C && C.user && C.user()) C.addGame({ kind: 'run', t: Date.now(), f: run.f, sec: run.sec || null, result: run.over, wins: w, tal: !!run.tal, heat: run.heat | 0, last: (run.log[run.log.length - 1] || {}).i }); }
-  function statsView() { const S = loadStats(), rows = [];
+  // Avec un compte, les aventures jouées sur les autres appareils comptent aussi (par faction : le plus grand des deux totaux, appareil ou compte)
+  let CLOUDR = null;
+  async function cloudRuns() {
+    const C = window.AltCloud; if (!C || !C.runs || !C.user()) return; const G = await C.runs().catch(() => null); if (!G) return; const S = {};
+    for (const g of G) { if (!FAC.includes(g.f)) continue; const k = (g.tal ? 't:' : '') + g.f, o = S[k] = S[k] || { runs: 0, wins: 0, best: 0, fights: 0 }; o.runs++; if (g.result === 'win') o.wins++; o.best = Math.max(o.best, g.wins | 0); o.fights += g.wins | 0; }
+    CLOUDR = S; const el = document.querySelector('#rogue .rgmine'); if (el) el.outerHTML = statsView();
+  }
+  function allStats() { const S = loadStats(), O = {}, C = window.AltCloud; if (!C || !C.user || !C.user()) CLOUDR = null; for (const k of Object.keys(Object.assign({}, S, CLOUDR))) { const a = S[k] || {}, b = (CLOUDR || {})[k] || {}; O[k] = {}; for (const f of ['runs', 'wins', 'best', 'fights']) O[k][f] = Math.max(a[f] | 0, b[f] | 0); } return O; }
+  function statsView() { const S = allStats(), rows = [];
     for (const [pre, lab] of [['', L('sans talents', 'no talents')], ['t:', L('avec talents', 'with talents')]]) for (const f of FAC) { const o = S[pre + f]; if (o && o.runs) rows.push('<tr><td><b style="color:' + FC[f] + '">' + FN[f] + '</b> <span class="small">' + lab + '</span></td><td>' + o.runs + '</td><td>' + o.wins + '</td><td>' + (o.best >= FIGHTS ? '👑' : o.best + ' / ' + FIGHTS) + '</td><td>' + o.fights + '</td></tr>'); }
-    if (!rows.length) return '';
-    return '<div class="rgbox"><h3 style="margin:0 0 6px">📊 ' + L('Mes stats d’aventure', 'My adventure stats') + '</h3><table class="rgstats"><tr><th></th><th>' + L('Courses', 'Runs') + '</th><th>' + L('Réussies', 'Cleared') + '</th><th>' + L('Record', 'Best') + '</th><th>' + L('Combats gagnés', 'Fights won') + '</th></tr>' + rows.join('') + '</table></div>'; }
+    if (!rows.length) return '<div class="rgmine"></div>';
+    return '<div class="rgbox rgmine"><h3 style="margin:0 0 6px">📊 ' + L('Mes stats d’aventure', 'My adventure stats') + '</h3><table class="rgstats"><tr><th></th><th>' + L('Courses', 'Runs') + '</th><th>' + L('Réussies', 'Cleared') + '</th><th>' + L('Record', 'Best') + '</th><th>' + L('Combats gagnés', 'Fights won') + '</th></tr>' + rows.join('') + '</table></div>'; }
   // Hasard reproductible (graine de la partie)
   function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   const pick = (R, a) => a[Math.floor(R() * a.length)];
@@ -225,7 +233,7 @@
     const m = loadMeta(), sp = spentOf(m.alloc), avail = m.earned - sp, h = heatOf(sp);
     show('<div class="rgbox"><p>' + L('Choisis ta faction. Tu pars avec son deck de départ, tu affrontes ' + FIGHTS + ' adversaires de plus en plus forts (dont 2 mini-boss et un boss) et tu améliores ton deck après chaque combat. Trois défaites et c’est fini.', 'Choose your faction. You start with its starter deck, face ' + FIGHTS + ' increasingly strong opponents (including 2 mini-bosses and a boss) and improve your deck after every fight. Three losses and it is over.') + '</p>' +
       '<div class="rgtalbar"><button data-rg="tal">🌳 ' + L('Talents', 'Talents') + ' · 🪙 ' + avail + '</button>' + (sp ? '<label><input type="checkbox" data-rg="usetal"' + (m.useTal ? ' checked' : '') + '> ' + L('Jouer avec mes talents', 'Play with my talents') + ' <span class="small">(🔥 ' + L('menace ', 'threat ') + h + ')</span></label>' : '<span class="small">' + L('Gagne des pièces en battant des adversaires pour débloquer des talents.', 'Earn coins by beating opponents to unlock talents.') + '</span>') + '</div><div class="rgfac">' +
-      FAC.map(f => '<button data-rg="start" data-f="' + f + '" class="rgfb" style="--fc:' + FC[f] + ';border-color:' + FC[f] + (starter(f) ? ';--art:url(\'img/' + P().LANG + '/' + esc(starter(f).hero) + '.webp\')' : '') + '"><b style="color:' + FC[f] + '">' + FN[f] + '</b>' + (starter(f) ? '<span class="small">' + esc(NM(P().DB[starter(f).hero])) + '</span>' : '') + '</button>').join('') + '</div></div>' + statsView());
+      FAC.map(f => '<button data-rg="start" data-f="' + f + '" class="rgfb" style="--fc:' + FC[f] + ';border-color:' + FC[f] + (starter(f) ? ';--art:url(\'img/' + P().LANG + '/' + esc(starter(f).hero) + '.webp\')' : '') + '"><b style="color:' + FC[f] + '">' + FN[f] + '</b>' + (starter(f) ? '<span class="small">' + esc(NM(P().DB[starter(f).hero])) + '</span>' : '') + '</button>').join('') + '</div></div>' + statsView()); cloudRuns();
   }
   function chooseSec(f) {
     show('<div class="rgbox"><p><b>🧭 ' + L('Aventure bicolore ?', 'Bicolore adventure?') + '</b></p><p class="note">' + L('Avec une faction voisine, chaque carte proposée au draft a 1 chance sur 2 de venir d’elle.', 'With a neighbouring faction, each card offered in drafts has a 50% chance to come from it.') + '</p><div class="rgfac">' +

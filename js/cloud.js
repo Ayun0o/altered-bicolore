@@ -77,6 +77,8 @@
   }
 
   async function addGame(g) { const c = client(); if (!c || !user) return false; const { error } = await c.from('games').insert({ user_id: user.id, data: g }); return !error; }
+  // Aventures terminées de ce compte, tous appareils confondus
+  async function runs() { const c = client(); if (!c || !user) return null; const { data, error } = await c.from('games').select('data').eq('user_id', user.id).eq('data->>kind', 'run').limit(1000); return error ? null : (data || []).map(r => r.data).filter(d => d && d.kind === 'run'); }
   async function games() { const c = client(); if (!c || !user) return null; const { data, error } = await c.from('games').select('data,created_at').eq('user_id', user.id).order('created_at', { ascending: true }).limit(1000); if (error) return null; return (data || []).map(r => r.data).filter(d => d && d.kind !== 'run'); }
 
   // Pseudo du profil (partie avant le @ de l'e-mail), lisible seulement par le joueur et l'administrateur
@@ -86,5 +88,5 @@
   async function adminData() { const c = client(); if (!c || !user) return null;
     const [g, p] = await Promise.all([c.from('games').select('user_id,data,created_at').order('created_at', { ascending: false }).limit(5000), c.from('profiles').select('id,name')]);
     if (g.error) return null; const names = {}; for (const r of (p.data || [])) names[r.id] = r.name; return { games: g.data || [], names }; }
-  root.AltCloud = { ensureProfile, isAdmin, adminData, init, signIn, verify, signInPwd, signUpPwd, resetPwd, signOut, db, addGame, games, user: () => user, onChange: f => subs.push(f), ready: () => !!client() };
+  root.AltCloud = { ensureProfile, isAdmin, adminData, init, signIn, verify, signInPwd, signUpPwd, resetPwd, signOut, db, addGame, games, runs, user: () => user, onChange: f => subs.push(f), ready: () => !!client() };
 })(window);
