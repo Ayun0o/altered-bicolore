@@ -77,7 +77,8 @@
   }
 
   function mk(s, ref, owner) { const id = 'c' + (s.nid++); s.cards[id] = { id, ref, owner, boost: 0, ex: false, fleeting: false, anchored: false, asleep: false }; return id; }
-  function log(s, m) { s.log.push({ d: s.day, m }); if (s.log.length > 300) s.log.splice(0, s.log.length - 300); }
+  let NAMED = [];   // noms de cartes lus depuis la dernière ligne
+  function log(s, m, o) { const x = { d: s.day, m }, r = []; for (const [n, k] of NAMED) if (!r.includes(k) && m.includes(n)) r.push(k); NAMED = []; if (r.length) x.r = r; if (o) x.o = o; s.log.push(x); if (s.log.length > 300) s.log.splice(0, s.log.length - 300); }
   // Étapes intermédiaires (carte posée, Crépuscule, Nuit, Matin) : l'interface peut les montrer une par une ; sans effet sur les règles
   const step = (s, l, x) => { const f = root.AlteredEngine && root.AlteredEngine.onStep; if (f) f(s, l, x); };
 
@@ -1955,7 +1956,7 @@
     }
   }
   function tapX(s, p, a) { const o = s.choices.splice(0), t = s.turn; const r = tap(s, p, a); s.choices.push(...o); return r; }
-  function cname(s, id, db) { const c = s.cards[id]; return c ? (c.tok ? c.tok.n : ((db[c.ref] || {}).n || '?')) : '?'; }
+  function cname(s, id, db) { const c = s.cards[id], n = c ? (c.tok ? c.tok.n : ((db[c.ref] || {}).n || '?')) : '?'; if (c) { if (NAMED.length > 60) NAMED = NAMED.slice(-20); NAMED.push([n, c.tok ? '_' + c.tok.n : c.ref]); } return n; }
 
   // ---------- Coût et conditions pour jouer une carte ----------
   const selfCost = memo(l => {
@@ -2215,7 +2216,7 @@
     if (ch.kind === 'yesno') { if (target === 'yes') run([a]); else log(s, '→ ' + P.name + ' refuse.'); return null; }
     if (none) { if (ch.multi && ch.multi.done > 1) { if (ch.multi.fin && ch.multi.any) run(ch.multi.fin); return null; } if (!ch.quiet) log(s, '→ ' + P.name + ' ne choisit rien.'); if (ch.els) run(ch.els); return null; }
     if (ch.kind === 'option') {
-      const i = +target, o = ch.opts[i]; if (!o) return 'Option invalide'; log(s, '→ ' + P.name + ' choisit : ' + o.label);
+      const i = +target, o = ch.opts[i]; if (!o) return 'Option invalide'; log(s, '→ ' + P.name + ' choisit : ' + o.label, o.bi != null && ch.ci ? { ci: ch.ci, bi: o.bi } : null);
       const rest = ch.rep ? ch.opts : ch.opts.filter((x, k) => k !== i); run(o.acts);
       if (ch.left > 1 && rest.length && !o.stop) s.choices.push(Object.assign({}, ch, { opts: rest, left: ch.left - 1 })); return null;
     }
@@ -2435,7 +2436,7 @@
     use(db); CI = null; const c = a.id ? s.cards[a.id] : null;
     if (!s.choices) s.choices = [];
     if (s.choices.length && ['play', 'pass', 'ready', 'toManaMany', 'toMana', 'cleanup', 'support', 'heroT', 'tap'].includes(a.type)) return 'Termine d’abord le choix en cours (' + s.choices[0].label + ').';
-    const name = id => { const c = s.cards[id]; return c && c.tok ? c.tok.n : ((db[c && c.ref] || {}).n || '?'); };
+    const name = id => cname(s, id, db);
     switch (a.type) {
       case 'ready': {
         if (s.step === 'SETUP_MANA') { if (P.mana.length < 3) return 'Choisis 3 cartes à mettre en mana.'; }
@@ -2563,8 +2564,19 @@
     };
     look(d.xe); if (d.ee) look(d.ee, true); return out;
   }
+  // Mots-clés qu'une carte tient d'une autre (ou d'un effet du jour) : { carte: [{ w, n (total), by: [cartes] }] }, pour les montrer sur elle
+  function given(s) {
+    const out = {}; if (!s.players[0] || !s.players[1]) return out; const L = active(s), A = L.filter(a => a.d.k === 'kw' && !a.d.me), T = (s.dayFx || []).filter(x => x.k === 'tough'); if (!A.length && !T.length) return out;
+    for (let p = 0; p < 2; p++) for (const [z, e, ids] of [['exp', 'H', s.players[p].exp.H], ['exp', 'C', s.players[p].exp.C], ['lm', null, s.players[p].lm]]) for (const id of ids) {
+      const W = { p, z, e }, c = s.cards[id], own = c && kw(fiche(s, id)); if (!c) continue; const g = [];
+      for (const a of A) if (a.id !== id && !(a.d.w !== 'tough' && own[a.d.w]) && okSubj(s, a, id, W) && okCond(s, a)) { let x = g.find(y => y.w === a.d.w); if (!x) g.push(x = { w: a.d.w, by: [] }); if (!x.by.includes(a.id)) x.by.push(a.id); }
+      if (T.some(x => x.p === p && z === 'exp' && !c.tok && num(fiche(s, id).c) >= x.min) && !g.some(y => y.w === 'tough')) g.push({ w: 'tough', by: [] });
+      for (const x of g) x.n = x.w === 'tough' ? kwOf(s, id, 'tough', L, W) : 1; if (g.length) out[id] = g;
+    }
+    return out;
+  }
   // Lecture d'une carte, pour les contrôles : ses capacités et ce que le moteur en fera
   const reading = d => [d.xe, d.ee].map(t => ({ a: abil(t || '').map(A => ({ k: A.k, h: A.h, tr: A.tr, cost: A.cost, y: A.k === 'txt' && d.t !== 'SPELL' ? null : actsOf(A) })), st: statics(t || ''), self: selfCosts(t || '') }));
-  const api = { reading, CTN, tokFiche: n => TOKF[n] || null, onStep: null, playCost: (s, p, id, db) => playCost(s, p, id, db), modes, quicks, playable: (s, p, id, db, e, m) => { use(db); return playable(s, p, id, null, e, m); }, canTarget, toughOf: (s, ch, id, db) => { use(db); return ch.kind === 'flt' ? toughCost(s, ch, id, where(s, id)) : 0; }, supportBody, parseBody, clauses, missing, newGame, addPlayer, advance, act, view, totals, statsOf: (s, id, db) => { use(db); return statsOf(s, id, active(s)); }, hasDefender, blocked: (s, p, e, db) => { use(db); const m = movesOf(s).find(x => x[0] === p && x[1] === e); return m ? m[4] : null; }, hasKw: (s, id, w, db) => { use(db); return kwOf(s, id, w); }, prep, kw, num, distance, readyMana, LAST };
+  const api = { reading, CTN, tokFiche: n => TOKF[n] || null, onStep: null, playCost: (s, p, id, db) => playCost(s, p, id, db), modes, quicks, playable: (s, p, id, db, e, m) => { use(db); return playable(s, p, id, null, e, m); }, canTarget, toughOf: (s, ch, id, db) => { use(db); return ch.kind === 'flt' ? toughCost(s, ch, id, where(s, id)) : 0; }, supportBody, parseBody, clauses, missing, newGame, addPlayer, advance, act, view, totals, statsOf: (s, id, db) => { use(db); return statsOf(s, id, active(s)); }, hasDefender, blocked: (s, p, e, db) => { use(db); const m = movesOf(s).find(x => x[0] === p && x[1] === e); return m ? m[4] : null; }, hasKw: (s, id, w, db) => { use(db); return kwOf(s, id, w); }, given: (s, db) => { use(db); return given(s); }, prep, kw, num, distance, readyMana, LAST };
   root.AlteredEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

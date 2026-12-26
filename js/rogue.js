@@ -149,23 +149,26 @@
 
   // ---- Récompenses ----
   const MINDECK = 39;
-  function cardPool(f) { const DB = P().DB; return Object.values(DB).filter(c => !c.u && c.t !== 'HERO' && !/TOKEN|FOILER/.test(c.t) && (c.f === f || c.h === f) && (c.y === 'C' || (c.y === 'R' && c.f === f))); }
+  function cardPool(f) { const DB = P().DB; return Object.values(DB).filter(c => !c.u && c.t !== 'HERO' && !/TOKEN|FOILER/.test(c.t) && (c.f === f || c.h === f) && (c.y === 'C' || (c.y === 'R' && c.f === f)) && c.v !== 'E'); }
+  // Exaltées : elles ne se gagnent qu'en battant un mini-boss, une des cartes proposées en est alors une (sa réponse du 26 décembre)
+  const exalted = f => Object.values(P().DB).filter(c => c.v === 'E' && c.f === f && c.t !== 'HERO');
   const sameRare = r => { const DB = P().DB, b = fam(r), f = DB[r] && DB[r].f; return ['_R1', '_R2'].map(x => b + x).find(x => DB[x] && DB[x].f === f) || null; };
   // Chance de rare par carte proposée, de plus en plus forte au fil des combats (≈15 % au début, ≈75 % avant le boss)
   const rareChance = i => .15 + .6 * Math.min(1, Math.max(0, (i - 1) / (FIGHTS - 2)));
   const isQ = r => /^\?U:/.test(r), qBase = r => r.slice(3); // « unique mystère » : révélée au moment où on la prend
-  // Draft : n cartes ; après un mini-boss, que des rares (5 % d'unique) ; aventure bicolore : 1 chance sur 2 par carte de venir de la faction voisine
-  function draftOffer(run, fi, mini) {
+  // Draft : n cartes ; après une défaite, deux fois moins de rares ; après un mini-boss, une Exaltée et que des rares (5 % d'unique) ; aventure bicolore : 1 chance sur 2 par carte de venir de la faction voisine
+  function draftOffer(run, fi, mini, lost) {
     const R = rng(run.seed * 7 + (fi + 2) * 131 + (run.rrn | 0) * 7919 + run.log.length * 31), DB = P().DB, ban = new Set(run.banned || []);
     const mk = f => { const all = cardPool(f).filter(c => !ban.has(c.n)); return { C: shuffle(R, all.filter(c => c.y === 'C')), R: shuffle(R, all.filter(c => c.y === 'R')) }; };
     const own = mk(run.f), sec = run.sec ? mk(run.sec) : null, rl = T(run, 'rare');
-    const n = 3 + T(run, 'wide'), pr = mini ? 1 : Math.min(.95, rareChance(fi) + [0, .1, .2, .2][rl]), pu = mini || rl >= 3 ? .05 : 0, out = [];
+    const n = 3 + T(run, 'wide'), pr = mini ? 1 : Math.min(.95, rareChance(fi) + [0, .1, .2, .2][rl]) * (lost ? .5 : 1), pu = mini || (rl >= 3 && !lost) ? .05 : 0, out = [];
+    if (mini) { const X = shuffle(R, exalted(run.f).concat(run.sec ? exalted(run.sec) : []).filter(c => !ban.has(c.n) && !run.deck.cards[c.r])); if (X.length) out.push(X[0].r); }
     for (let k = 0; k < n * 4 && out.length < n; k++) {
       const src = sec && R() < .5 ? sec : own, u = R() < pu, rare = u || R() < pr, list = rare && src.R.length ? src.R : src.C.length ? src.C : src.R;
       if (!list.length) continue; const iu = u ? list.findIndex(hasUq) : 0; if (iu < 0) continue; const c = list.splice(iu, 1)[0]; if (out.some(x => x === c.r || (isQ(x) && qBase(x) === c.r))) continue;
       out.push(u ? '?U:' + c.r : c.r);
     }
-    return out;
+    return mini ? shuffle(R, out) : out;
   }
   function upOffer(run) { const R = rng(run.seed * 11 + run.i * 197 + (run.rrn | 0) * 7919 + run.log.length * 31), DB = P().DB; const cs = shuffle(R, Object.keys(run.deck.cards).filter(r => /_C$/.test(r) && DB[r] && sameRare(r))); return cs.slice(0, 3).map(r => ({ ref: r, to: sameRare(r) })); }
   const upgradable = run => sorted(run.deck.cards).filter(r => /_C$/.test(r) && sameRare(r));
@@ -285,7 +288,7 @@
     else { run.lives--; if (run.lives <= 0) run.over = 'lose'; }
     if (run.over) record(run);
     // Les récompenses de mini-boss / boss (rares, unique possible) ne s'obtiennent qu'en gagnant : un abandon ou une défaite donne un draft normal
-    else { const big = won && mini; run.reward = { step: 'draft', fi, mini: big, won, coins, picks: big && T(run, 'mini2') ? 2 : 1, cards: draftOffer(run, fi, big) }; }
+    else { const big = won && mini; run.reward = { step: 'draft', fi, mini: big, won, coins, picks: big && T(run, 'mini2') ? 2 : 1, cards: draftOffer(run, fi, big, !won) }; }
     save(run); screen();
   }
   function toBoon(run) { const rw = run.reward; if (rw.pre) return nextStep(run); run.reward = { step: 'boon', fi: rw.fi, mini: rw.mini, won: rw.won, coins: rw.coins, upsLeft: rw.won && rw.mini && T(run, 'mini2up') ? 2 : 1, ups: upOffer(run) }; }
@@ -293,10 +296,10 @@
     // Récompenses finies : on passe par l'organiseur de deck, pour montrer qu'on peut retirer des cartes
     if (!run.reward && !run.over && !start) { run.org = true; run.orgAuto = true; } }
   function reward(run) {
-    const rw = run.reward, top = '<div class="rgtop">' + (rw.pre ? '<b>🎒 ' + L('Préparation de l’aventure', 'Getting ready') + '</b>' : rw.won ? '<b>' + L('Victoire !', 'Victory!') + '</b>' + (rw.coins ? ' <span class="rgcoin">+' + rw.coins + ' 🪙</span>' : '') : '<b>' + L('Défaite…', 'Defeat…') + '</b> <span class="small rgkeep">' + L('tu gardes ta récompense, sans pièce', 'you keep your reward, no coin') + '</span>') + tokens(run) + '<span style="margin-left:auto;font-size:20px;color:#e0546a">' + hearts(run.lives) + '</span></div>' + track(run);
+    const rw = run.reward, top = '<div class="rgtop">' + (rw.pre ? '<b>🎒 ' + L('Préparation de l’aventure', 'Getting ready') + '</b>' : rw.won ? '<b>' + L('Victoire !', 'Victory!') + '</b>' + (rw.coins ? ' <span class="rgcoin">+' + rw.coins + ' 🪙</span>' : '') : '<b>' + L('Défaite…', 'Defeat…') + '</b> <span class="small rgkeep">' + L('une récompense avec moins de rares, sans pièce', 'a reward with fewer rares, no coin') + '</span>') + tokens(run) + '<span style="margin-left:auto;font-size:20px;color:#e0546a">' + hearts(run.lives) + '</span></div>' + track(run);
     if (rw.step === 'draft') {
       const cnt = run.queue && rw.pre ? ' (' + L('draft de départ', 'opening draft') + ')' : '';
-      show('<div class="rgbox">' + top + '<p>' + (rw.pre ? '' : '<b>1/2</b> · ') + (rw.picks > 1 ? L('Choisis <b>' + rw.picks + ' cartes</b> à ajouter à ton deck', 'Choose <b>' + rw.picks + ' cards</b> to add to your deck') : L('Choisis une carte à ajouter à ton deck', 'Choose a card to add to your deck')) + cnt + (rw.mini ? ' · ★ ' + L('que des rares', 'rares only') : '') + ' :</p><div class="rgoffers rgdraft">' +
+      show('<div class="rgbox">' + top + '<p>' + (rw.pre ? '' : '<b>1/2</b> · ') + (rw.picks > 1 ? L('Choisis <b>' + rw.picks + ' cartes</b> à ajouter à ton deck', 'Choose <b>' + rw.picks + ' cards</b> to add to your deck') : L('Choisis une carte à ajouter à ton deck', 'Choose a card to add to your deck')) + cnt + (rw.mini ? ' · ★ ' + L('que des rares, dont une Exaltée', 'rares only, one of them Exalted') : '') + ' :</p><div class="rgoffers rgdraft">' +
         rw.cards.map((r, k) => '<div class="rgoff"><button class="rgoffer" data-rg="draft" data-k="' + k + '"' + (rw.busy ? ' disabled' : '') + '>' + qImg(r) + '</button>' + ((run.ban | 0) && !rw.busy ? '<button class="rgban" data-rg="ban" data-k="' + k + '" title="' + L('Bannir cette carte', 'Ban this card') + '">⛔</button>' : '') + '</div>').join('') + '</div>' +
         (rw.busy ? '<p class="note">⏳ ' + L('Révélation de l’unique…', 'Revealing the unique…') + '</p>' : '') +
         '</div>' + deckBar(run, ((run.rr | 0) ? '<button data-rg="reroll"' + (rw.busy ? ' disabled' : '') + '>🎲 ' + L('Relancer', 'Reroll') + ' (' + run.rr + ')</button>' : '') + '<button data-rg="draftskip"' + (rw.busy ? ' disabled' : '') + '>' + L('Ne rien prendre', 'Take nothing') + '</button>'));
@@ -411,7 +414,7 @@
       rw.busy = true; save(run); screen();
       return mutate(run, qBase(r)).then(nr => { const rr = load(); if (!rr || !rr.reward) return; rr.uq = run.uq; rr.uqSeq = run.uqSeq; rr.reward.busy = false; addCard(rr.deck, nr || qBase(r)); done(rr); }); }
     if (k === 'draftskip' && rw) { toBoon(run); save(run); return screen(); }
-    if (k === 'reroll' && rw && (run.rr | 0) > 0) { run.rr--; run.rrn = (run.rrn | 0) + 1; rw.cards = draftOffer(run, rw.fi, rw.mini); save(run); return screen(); }
+    if (k === 'reroll' && rw && (run.rr | 0) > 0) { run.rr--; run.rrn = (run.rrn | 0) + 1; rw.cards = draftOffer(run, rw.fi, rw.mini, rw.won === false); save(run); return screen(); }
     if (k === 'ban' && rw && (run.ban | 0) > 0) { const r = rw.cards[+b.dataset.k]; if (!r) return; const c = P().DB[isQ(r) ? qBase(r) : r]; run.ban--; if (c) (run.banned = run.banned || []).push(c.n); rw.cards = rw.cards.filter(x => x !== r); if (!rw.cards.length) toBoon(run); save(run); return screen(); }
     const upDone = () => { rw.upsLeft = (rw.upsLeft | 0) - 1; if (rw.upsLeft > 0) { rw.ups = upOffer(run); save(run); return screen(); } nextStep(run); save(run); return screen(); };
     if (k === 'up' && rw) { const o = (rw.ups || [])[+b.dataset.k]; if (!o) return; delCard(run.deck, o.ref); addCard(run.deck, o.to); return upDone(); }

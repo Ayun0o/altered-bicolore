@@ -382,6 +382,12 @@
     const ch = CH(); if (!ch || ch.p !== me || (ch.kind !== 'flt' && ch.kind !== 'pick') || !card(id)) return false;
     try { return E.canTarget(V, ch, id, DB) === null; } catch (e) { return false; }
   }
+  // Mots-clés donnés par une autre carte : une pastille sur celle qui les reçoit, et leur origine quand on la voit en grand
+  let GKW = {};
+  const KWN = { tough: ['Coriace ', 'Tough '], defender: ['Défenseur', 'Defender'], eternal: ['Éternel', 'Eternal'], seasoned: ['Aguerri', 'Seasoned'], gigantic: ['Gigantesque', 'Gigantic'] };
+  const KWS = { tough: ['C', 'T'], defender: ['Déf.', 'Def.'], eternal: ['Ét.', 'Et.'], seasoned: ['Ag.', 'Se.'], gigantic: ['Gig.', 'Gig.'] };   // version courte, quand les cartes se chevauchent
+  const kwLab = (x, s) => ((s ? KWS : KWN)[x.w] || [x.w, x.w])[LANG === 'en' ? 1 : 0] + (x.w === 'tough' ? x.n : '');
+  const kwNote = id => GKW[id] ? '<div class="zkw" data-noi18n>' + GKW[id].map(x => { const by = [...new Set(x.by.map(b => card(b) ? (card(b).tok ? tokName(card(b).tok.n) : NM(DB[card(b).ref])) : '').filter(Boolean))]; return '<span><b>' + kwLab(x) + '</b> ' + '· ' + (by.length ? esc(by.join(', ')) : LANG === 'en' ? 'for today' : 'pour aujourd’hui') + '</span>'; }).join('') + '</div>' : '';
   let GLOW = new Set();
   function computeGlow() {
     GLOW = new Set(); if (!V) return;
@@ -401,7 +407,7 @@
     const P = V.players[me]; const drag = P && c.owner === me && (P.hand.includes(id) || P.reserve.includes(id));
     const Z = locate(id), tg = isTarget(id), more = tg && CH().kind === 'flt' ? E.toughOf(V, CH(), id, DB) : 0;
     const qk = Z && Z.p === me && ['hero', 'lm', 'exp'].includes(Z.z) && myTurn() && E.quicks(V, me, id, DB).some(q => !q.err && q.auto);
-    return '<div class="c' + (c.ex ? ' ex' : '') + (qk ? ' qk' : '') + (sel === id || k ? ' sel' : '') + (tossed ? ' toss' : '') + (tg ? ' tgt' : '') + (GLOW.has(id) ? ' trig' : '') + '" data-id="' + esc(id) + '" data-z="' + (Z ? Z.z + Z.p + (Z.e || '') : '') + '"' + (drag ? ' draggable="true"' : '') + '>' + img(c) + stats + (st.length ? '<div class="st">' + st.map(x => '<i title="' + x[1] + '">' + x[0] + '</i>').join('') + '</div>' : '') + (b.length ? '<div class="bd">' + b.map(x => '<b' + (/^\+/.test(x) ? ' class="bst"' : '') + '>' + esc(x) + '</b>').join('') + '</div>' : '') + (more ? '<span class="tcost" title="' + (LANG === 'en' ? 'Tough: ' + more + ' more mana to target it' : 'Coriace : ' + more + ' mana de plus pour la cibler') + '">+' + more + '</span>' : '') + '</div>';
+    return '<div class="c' + (c.ex ? ' ex' : '') + (qk ? ' qk' : '') + (sel === id || k ? ' sel' : '') + (tossed ? ' toss' : '') + (tg ? ' tgt' : '') + (GLOW.has(id) ? ' trig' : '') + '" data-id="' + esc(id) + '" data-z="' + (Z ? Z.z + Z.p + (Z.e || '') : '') + '"' + (drag ? ' draggable="true"' : '') + '>' + img(c) + stats + (st.length ? '<div class="st">' + st.map(x => '<i title="' + x[1] + '">' + x[0] + '</i>').join('') + '</div>' : '') + (b.length ? '<div class="bd">' + b.map(x => '<b' + (/^\+/.test(x) ? ' class="bst"' : '') + '>' + esc(x) + '</b>').join('') + '</div>' : '') + (GKW[id] ? '<div class="kwg" data-noi18n>' + GKW[id].map(x => '<b data-s="' + kwLab(x, 1) + '"><span>' + kwLab(x) + '</span></b>').join('') + '</div>' : '') + (more ? '<span class="tcost" title="' + (LANG === 'en' ? 'Tough: ' + more + ' more mana to target it' : 'Coriace : ' + more + ' mana de plus pour la cibler') + '">+' + more + '</span>' : '') + '</div>';
   }
   // À moi de jouer une carte, rien d'autre en cours
   const myTurn = () => !!(V && V.step === 'AFTERNOON' && V.turn === me && !(V.passed && V.passed[me]) && !CH() && V.winner == null);
@@ -459,7 +465,7 @@
       (n > 2 ? '<div class="erace"><span><b style="color:' + mix(cm, 55) + '">' + esc(P.name) + ' ' + last[me] + '</b><small>' + (en ? 'regions crossed' : 'régions franchies') + '</small><b style="color:' + mix(co, 55) + '">' + last[1 - me] + ' ' + esc(O.name) + '</b></span><svg viewBox="0 0 ' + W + ' ' + H + '">' + line(1 - me, mix(co, 70), 1.2) + line(me, mix(cm, 70), -1.2) + R.map((r, i) => i ? '<text x="' + px(i).toFixed(1) + '" y="' + (H - 2) + '" text-anchor="middle">' + i + '</text>' : '').join('') + '</svg></div>' : '') +
       (B ? '<div class="emvp"><img alt="" src="' + IMG(B.r, 1) + '"><span><small>' + (en ? 'Card of the match' : 'La carte du match') + '</small><b>' + esc(NM(B)) + '</b><em>' + (en ? best[1][0] + ' moves forward with it' : best[1][0] + ' avancées avec elle') + '</em></span></div>' : '') +
       '<div class="ebt' + (ROGUE ? '' : ' e3') + '"><button data-endv="1">' + (en ? 'Table' : ROGUE ? 'Voir la table' : 'La table') + '</button>' + (ROGUE ? '' : '<button data-do="leave">' + (en ? 'Lobby' : 'Salon') + '</button>') + '<button class="pri" data-do="' + (ROGUE ? 'rogueEnd' : 'rematch') + '">' + (ROGUE ? (en ? 'Continue' : 'Continuer l’aventure') : (en ? 'Rematch' : 'Revanche')) + '</button></div></div>';
-    $('game').appendChild(b); b.querySelector('[data-endv]').onclick = e => { e.stopPropagation(); endOff = true; b.remove(); };
+    FX.stop(); $('game').appendChild(b); b.querySelector('[data-endv]').onclick = e => { e.stopPropagation(); endOff = true; b.remove(); };
   }
   function clearPreview() { document.querySelectorAll('.tot.prev').forEach(el => { el.innerHTML = el.dataset.orig || el.innerHTML; el.classList.remove('prev', 'ph'); }); }
   function expRow(p) {
@@ -530,13 +536,21 @@
     m = m.replace(new RegExp('^(\\s*→\\s*|🎲\\s*|[^:]{0,24}: )?' + E1 + ' (ne |se |s’)?([a-zà-ÿ]+)'), (x, a, b, v) => { const w = TUV[v] || (b && v === 'choisit' ? 'choisis' : null) || (v === 'ravitaille' ? 'ravitailles' : null); return w ? (a || '') + (a && !/^\s*→|🎲/.test(a) ? 'tu ' : 'Tu ') + (b ? (b === 'ne ' ? 'ne ' : b === 's’' ? 't’' : 'te ') : '') + w : x; });
     m = m.replace(new RegExp('l’expédition (Héros|Compagnon) de ' + E1 + '(?= )', 'g'), 'ton expédition $1').replace(new RegExp(' (de|chez|à) ' + E1 + '(?=[ .,)]|$)', 'g'), (x, a) => a === 'de' ? ' (toi)' : ' ' + a + ' toi');
     return m.replace(new RegExp(' (sa|son|ses) (main|deck|réserve|défausse|dernière|repères|tour|après-midi|mana)', 'g'), (x, a, b) => /^(\s*→\s*|🎲\s*)?Tu |: tu /.test(m) ? ' ' + ({ sa: 'ta', son: 'ton', ses: 'tes' })[a] + ' ' + b : x); }
-  function logLine(m) {
+  // Une carte (ou un jeton) nommée dans le journal s'ouvre en grand quand on touche son nom
+  const refName = k => k[0] === '_' ? tokName(k.slice(1)) : DB[k] ? NM(DB[k]) : '';
+  function bigCard(k) {
+    const o = $('lgBig'); if (o) o.remove(); if (!k) return; const t = k[0] === '_' && TOKENS.find(x => x.en === k.slice(1)), b = document.createElement('div');
+    b.id = 'lgBig'; b.innerHTML = '<div>' + zoomHtml(k[0] === '_' ? { tok: { n: k.slice(1), p: t && t.p } } : { ref: k }) + '</div>'; b.onclick = e => { e.stopPropagation(); b.remove(); }; document.body.appendChild(b);
+  }
+  function logLine(m, r, o) {
+    if (o && o.ci) { const q = LG.ciPara(o.ci, o.bi, LANG === 'en'); if (q) m = m.replace(/( choisit : ).*$/, (x, a) => a + q.replace(/^•\s*/, '').replace(/\{([VMO])\}/g, (y, k) => (LANG === 'en' ? { V: 'Forest', M: 'Mountain', O: 'Ocean' } : { V: 'Forêt', M: 'Montagne', O: 'Océan' })[k]).replace(/\{(\d|X)\}/g, '$1').replace(/[[\]#]|\{[A-Z]\}\s*:?\s*/g, '')); }   // la phrase de la carte, dans ma langue
     let cls = 'lg'; const mine0 = V.players[me] && m.indexOf(V.players[me].name) === 0; m = LANG === 'en' ? LG.tr(m, V.players[me] && V.players[me].name) : toi(m); m = tokTx(m);
     if (/^(Jour|Day) \d+/.test(m)) cls += ' day';
     else if (/^(Matin|Midi|Après-midi|Crépuscule|Nuit|Arène|Fin de partie|Morning|Noon|Afternoon|Dusk|Night|Arena|🏆)/.test(m)) cls += ' phase';
     else if (/^\s*→/.test(m)) cls += ' fx';
     else if (/^🎲/.test(m)) cls += ' dice';
-    let t = esc(m);
+    let t = esc(m); const cd = [];
+    for (const [n, k] of (r || []).concat(TOKENS.map(x => '_' + x.en)).map(k => [esc(refName(k)), k]).filter(x => x[0]).sort((a, b) => b[0].length - a[0].length)) if (t.includes(n)) { t = t.split(n).join('\u0001' + cd.length + '\u0001'); cd.push('<b class="lgc" data-lc="' + esc(k) + '" role="button" tabindex="0">' + n + '</b>'); }
     const names = V.players.map((X, p) => X ? [esc(X.name), p] : null).filter(Boolean).sort((a, b) => b[0].length - a[0].length);
     const ph = []; names.forEach(([n, p], i) => { if (!n) return; t = t.split(n).join('\u0000' + i + '\u0000'); ph[i] = '<b class="' + (p === me ? 'who-me' : 'who-op') + '">' + n + '</b>'; });
     t = t.replace(/\u0000(\d+)\u0000/g, (x, i) => ph[+i]);
@@ -544,6 +558,7 @@
     t = t.replace(/(\d+) (carte|boost|compteur|mana|terrain)\(s\)/g, (x, n, w) => n + ' ' + w + (+n > 1 && w !== 'mana' ? 's' : '')).replace(/\bredressé\(s\)/g, 'redressé');
     if (LANG !== 'en') t = t.replace(/^(\s*→\s*|🎲\s*)?(Tu)(?= )/, '$1<b class="who-me">$2</b>');
     const mine = mine0, theirs = V.players[1 - me] && m.indexOf(V.players[1 - me].name) === 0;
+    t = t.replace(/\u0001(\d+)\u0001/g, (x, i) => cd[+i]);
     if (cls === 'lg') cls += mine ? ' me' : theirs ? ' op' : '';
     return '<div class="' + cls + '"' + (LANG === 'en' ? ' data-noi18n' : '') + '>' + t + '</div>';
   }
@@ -617,7 +632,7 @@
     if (!V) return; clearPreview(); const before = FX.snap(FXS); if (DROP && before.has(DROP.id)) Object.assign(before.get(DROP.id), DROP); DROP = null; { const q = $('rgQuit'); if (q) q.hidden = !ROGUE || V.step === 'END'; }
     const _sy = window.scrollY, _mn = document.querySelector('#game .main'), _mt = _mn ? _mn.scrollTop : 0;
     if (V.step !== lastStep) { pick = new Set(); lastStep = V.step; }
-    computeGlow();
+    computeGlow(); try { GKW = E.given(V, DB); } catch (e) { GKW = {}; }
     const P = V.players[me], O = V.players[1 - me];
     const MOOD = { SETUP_MANA: 'morning', MORNING: 'morning', EXPAND: 'morning', NOON: 'noon', AFTERNOON: 'afternoon', DUSK: 'dusk', NIGHT: 'night', CLEANUP: 'night', END: 'night' };
     const ICO = { morning: '🌅', noon: '☀️', afternoon: '🌤️', dusk: '🌇', night: '🌙' };
@@ -650,7 +665,7 @@
       const room = RV && P && P.reserve.length < 3;   // à partir de 3 cartes elle en couvrirait une ; le bouton « Main » suffit
       mini.style.display = room ? '' : 'none'; if (room) mini.innerHTML = '<span class="hm">' + P.hand.slice(0, 5).map(id => { const c = card(id); return '<i style="background-image:url(' + IMG(c.ref) + ')"></i>'; }).join('') + '</span><b>✋ ' + P.hand.length + '</b>'; }
     LASTHV = HV;
-    put('log', V.log.slice().reverse().slice(0, 80).map(l => logLine(l.m)).join(''));
+    put('log', V.log.slice().reverse().slice(0, 80).map(l => logLine(l.m, l.r, l.o)).join(''));
     const fm = P && (DB[(card(P.hero) || {}).ref] || {}).f, fo = O && (DB[(card(O.hero) || {}).ref] || {}).f;
     { const G = $('game'), art = X => X && card(X.hero) ? 'url("' + IMG(card(X.hero).ref) + '")' : 'none', k = [fo, fm, art(O), art(P)].join('|');
       if (G.__bg !== k) { G.__bg = k; document.body.style.background = 'var(--bg)'; G.style.setProperty('--fo', FC[fo] || '#444'); G.style.setProperty('--fm', FC[fm] || '#444'); G.style.setProperty('--ao', art(O)); G.style.setProperty('--am', art(P)); } }
@@ -664,10 +679,15 @@
     if (window.scrollY !== _sy) window.scrollTo(0, _sy); if (_mn && _mn.scrollTop !== _mt) _mn.scrollTop = _mt;
   }
 
-  // Petits sons générés à la volée (Web Audio), discrets et coupables
+  // Sons discrets et coupables : la carte posée et les dés sont de vrais enregistrements (snd/), les autres sont fabriqués à la volée (Web Audio)
   const SFX = (() => {
     let ctx = null, on = true; try { on = localStorage.getItem('alt-bi-sfx') !== '0'; } catch (x) { }
-    const ac = () => { if (!on) return null; try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); } catch (x) { return null; } return ctx; };
+    const BUF = {}; let asked = false;
+    const load = () => { if (asked || !ctx) return; asked = true; for (const k of ['carte1', 'carte2', 'carte3', 'des']) fetch('snd/' + k + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => new Promise((ok, no) => ctx.decodeAudioData(a, ok, no))).then(b => { BUF[k] = b; }).catch(() => { }); };
+    const ac = () => { if (!on) return null; try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); load(); } catch (x) { return null; } return ctx; };
+    const real = (c, k, vol) => { const b = BUF[k]; if (!b) return false; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = .97 + Math.random() * .06; g.gain.value = vol; s.connect(g).connect(c.destination); s.start(0, .012); return true; };
+    // Préparés au premier toucher, pour que la première carte posée ait déjà son vrai son
+    document.addEventListener('pointerdown', () => ac(), { once: true });
     const noise = (c, dur) => { const b = c.createBuffer(1, Math.max(1, c.sampleRate * dur | 0), c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = c.createBufferSource(); s.buffer = b; return s; };
     const burst = (c, t, { dur = .08, f = 2500, q = .8, type = 'bandpass', vol = .12, att = .004 } = {}) => {
       const s = noise(c, dur), fl = c.createBiquadFilter(), g = c.createGain(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
@@ -684,10 +704,10 @@
     return {
       get on() { return on; },
       toggle() { on = !on; try { localStorage.setItem('alt-bi-sfx', on ? '1' : '0'); } catch (x) { } if (on) this.card(); return on; },
-      card() { const c = ac(); if (!c || !gate('card', 120)) return; const t = c.currentTime; burst(c, t, { dur: .07, f: 3200, q: .6, vol: .10 }); burst(c, t + .035, { dur: .09, f: 900, q: .7, vol: .09, type: 'lowpass' }); },
+      card() { const c = ac(); if (!c || !gate('card', 120)) return; if (real(c, 'carte' + (1 + Math.floor(Math.random() * 3)), .15)) return; const t = c.currentTime; burst(c, t, { dur: .07, f: 3200, q: .6, vol: .10 }); burst(c, t + .035, { dur: .09, f: 900, q: .7, vol: .09, type: 'lowpass' }); },
       draw() { const c = ac(); if (!c || !gate('draw', 120)) return; burst(c, c.currentTime, { dur: .06, f: 4200, q: 1, vol: .05 }); },
       shuffle() { const c = ac(); if (!c || !gate('shuf', 600)) return; const t = c.currentTime; for (let i = 0; i < 16; i++) burst(c, t + i * .028 + Math.random() * .01, { dur: .035, f: 2600 + Math.random() * 1600, q: 1.2, vol: .05 + i / 16 * .04 }); burst(c, t + .5, { dur: .09, f: 1200, q: .5, vol: .08 }); },
-      die() { const c = ac(); if (!c || !gate('die', 300)) return; const t = c.currentTime; let k = 0; for (let i = 0; i < 7; i++) { k += .05 + i * .018; burst(c, t + k, { dur: .03, f: 1800 + Math.random() * 900, q: 3, vol: .14 * (1 - i / 9) }); tone(c, t + k, { f: 900 + Math.random() * 300, f2: 500, dur: .03, vol: .025 * (1 - i / 9), type: 'triangle' }); } },
+      die() { const c = ac(); if (!c || !gate('die', 300)) return; if (real(c, 'des', .28)) return; const t = c.currentTime; let k = 0; for (let i = 0; i < 7; i++) { k += .05 + i * .018; burst(c, t + k, { dur: .03, f: 1800 + Math.random() * 900, q: 3, vol: .14 * (1 - i / 9) }); tone(c, t + k, { f: 900 + Math.random() * 300, f2: 500, dur: .03, vol: .025 * (1 - i / 9), type: 'triangle' }); } },
       token() { const c = ac(); if (!c || !gate('tok', 90)) return; const t = c.currentTime; tone(c, t, { f: 520, f2: 260, dur: .08, vol: .07 }); burst(c, t, { dur: .03, f: 2000, q: 2, vol: .05 }); },
       move() { const c = ac(); if (!c || !gate('mv', 200)) return; const t = c.currentTime; burst(c, t, { dur: .22, f: 700, q: .6, vol: .05, att: .06, type: 'lowpass' }); tone(c, t + .2, { f: 440, f2: 220, dur: .1, vol: .07 }); }
     };
@@ -884,7 +904,8 @@
   const MOB = () => matchMedia('(max-width:900px)').matches;
   // Espace / Entrée = le bouton principal de la boîte d'instructions
   document.addEventListener('keydown', e => {
-    if ((e.key !== ' ' && e.key !== 'Enter') || e.repeat || !V) return; if (SEQ) { e.preventDefault(); skipSeq(); return; }
+    if (e.key === 'Escape' && $('lgBig')) { bigCard(null); return; }
+    if ((e.key !== ' ' && e.key !== 'Enter') || e.repeat || !V) return; if ($('lgBig')) { e.preventDefault(); bigCard(null); return; } if (e.target && e.target.dataset && e.target.dataset.lc) { e.preventDefault(); bigCard(e.target.dataset.lc); return; } if (SEQ) { e.preventDefault(); skipSeq(); return; }
     const t = e.target; if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
     if (t && t.tagName === 'BUTTON' && !t.closest('#prompt')) return;
     const bs = [...document.querySelectorAll('#prompt button')].filter(b => !b.disabled && b.offsetParent);
@@ -897,14 +918,14 @@
   function selPreview() {
     if (V && V.step !== PEEKSTEP) { PEEK = null; PEEKSTEP = V.step; }
     const sid = sel || PEEK, x = sid && V && MOB() ? card(sid) : null, L = x && locate(sid);
-    if (x && L && !(L.p !== me && L.z === 'hand')) { zoomEl.innerHTML = zoomHtml(x); zoomEl.classList.remove('touch'); zoomEl.classList.add('selz'); zoomEl.style.display = 'block'; }
+    if (x && L && !(L.p !== me && L.z === 'hand')) { zoomEl.innerHTML = zoomHtml(x) + kwNote(sid); zoomEl.classList.remove('touch'); zoomEl.classList.add('selz'); zoomEl.style.display = 'block'; }
     else if (zoomEl.classList.contains('selz')) { zoomEl.classList.remove('selz'); zoomEl.style.display = 'none'; }
   }
   // Téléphone : appui long sur une carte (même quand on doit choisir une cible) = la voir en grand, on relâche = ça se ferme
   function bindPress() {
     let lpT = null, lpX = 0, lpY = 0;
     document.addEventListener('touchstart', e => { clearTimeout(lpT); const c = e.target.closest && e.target.closest('.c[data-id]'); if (!c || !V || e.touches.length > 1) return; const t0 = e.touches[0]; lpX = t0.clientX; lpY = t0.clientY;
-      lpT = setTimeout(() => { const x = V && V.cards[c.dataset.id]; if (!x) return; zoomEl.classList.remove('selz'); zoomEl.innerHTML = zoomHtml(x); zoomEl.classList.add('touch'); zoomEl.style.display = 'block'; }, 380); }, { passive: true });
+      lpT = setTimeout(() => { const x = V && V.cards[c.dataset.id]; if (!x) return; zoomEl.classList.remove('selz'); zoomEl.innerHTML = zoomHtml(x) + kwNote(c.dataset.id); zoomEl.classList.add('touch'); zoomEl.style.display = 'block'; }, 380); }, { passive: true });
     const end = e => { clearTimeout(lpT); if (!zoomEl.classList.contains('touch')) return; zoomEl.classList.remove('touch'); zoomEl.style.display = 'none'; if (e.cancelable) e.preventDefault(); selPreview(); };   // le relâchement ne compte pas comme un toucher
     document.addEventListener('touchend', end, { passive: false }); document.addEventListener('touchcancel', end, { passive: false });
     document.addEventListener('touchmove', e => { const t = e.touches[0]; if (t && Math.hypot(t.clientX - lpX, t.clientY - lpY) > 12) clearTimeout(lpT); }, { passive: true });
@@ -913,11 +934,12 @@
   function bindZoom() {
     document.addEventListener('mouseover', e => {
       if (sel && !DRAG) { const z = e.target.closest && e.target.closest('[data-drop]'); const zk = z ? z.dataset.drop : null; if (zk !== PREVZ) { PREVZ = zk; if (zk) { const c = card(sel); if (c && V.players[me] && (V.players[me].hand.includes(sel) || V.players[me].reserve.includes(sel))) previewPlay(sel, zk); } else clearPreview(); } }
+      const lc = e.target.closest && e.target.closest('[data-lc]'); if (lc && !$('lgBig')) { const k = lc.dataset.lc, t = TOKENS.find(z => '_' + z.en === k); zoomEl.innerHTML = zoomHtml(k[0] === '_' ? { tok: { n: k.slice(1), p: t && t.p } } : { ref: k }); zoomEl.style.display = 'block'; return; }
       const c = e.target.closest && e.target.closest('.c[data-id]'); if (!c || !V) return;
       const x = card(c.dataset.id); if (!x) { hideZoom(); return; }
-      zoomEl.innerHTML = zoomHtml(x); zoomEl.style.display = 'block';
+      zoomEl.innerHTML = zoomHtml(x) + kwNote(c.dataset.id); zoomEl.style.display = 'block';
     });
-    document.addEventListener('mouseout', e => { const c = e.target.closest && e.target.closest('.c[data-id]'); if (c && !(e.relatedTarget && c.contains(e.relatedTarget))) hideZoom(); });
+    document.addEventListener('mouseout', e => { const c = e.target.closest && e.target.closest('.c[data-id],[data-lc]'); if (c && !(e.relatedTarget && c.contains(e.relatedTarget))) hideZoom(); });
   }
 
   // ---------- Événements ----------
@@ -933,6 +955,7 @@
       const mdB = t.closest('[data-mode]'); if (mdB) { const q = ASKM; ASKM = null; if (!q || mdB.dataset.mode === 'no') { sel = null; render(); return; } playTo(q.id, q.e, mdB.dataset.mode); return; }
       const dsc = t.closest('[data-disc]');
       if (dsc && (MOB() || !t.closest('.c[data-id]'))) { sideView = 'discard'; renderSide(); if (MOB()) document.body.classList.add('sideopen'); return; }
+      const lcB = t.closest('[data-lc]'); if (lcB) { hideZoom(); bigCard(lcB.dataset.lc); return; }
       const chB = t.closest('[data-choose]');
       if (chB) { const v = chB.dataset.choose; sel = null; dispatch({ type: 'choose', target: v === 'none' ? null : v }); return; }
       if (t.closest('#pickBox')) return;

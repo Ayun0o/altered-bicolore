@@ -457,8 +457,8 @@ M’épuiser : {r}=>Exhaust me: {1}`;
   function build() {
     TT = T.trim().split('\n').map(l => {
       const [a, b] = l.split('=>'), k = []; const re = a.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/[’']/g, "[’']").replace(/\{([a-z])\}/g, (m, x) => { k.push(x); return W[x]; }).replace(/\{J\}/g, '\\{J\\}');
-      return { re: new RegExp('^' + re + '$'), k, b };
-    });
+      return { re: new RegExp('^' + re + '$'), k, b, n: a.replace(/\{[a-z]\}/g, '').length };
+    }).sort((x, y) => y.n - x.n);   // la phrase la plus précise d'abord
   }
   // « Karhu, Seigneur des Ours, Le Vilain Petit Canard » : des noms de cartes contiennent eux-mêmes une virgule
   const list = x => { const L = x.split(', '), o = []; for (let i = 0; i < L.length;) { let k = Math.min(3, L.length - i), w = null; for (; k > 1; k--) { const q = L.slice(i, i + k).join(', '); if (nameEn(q) !== q) { w = nameEn(q); break; } } if (!w) { k = 1; w = L[i].split(' et ').map(nameEn).join(' and '); } o.push(w); i += k; } return o.join(', '); };
