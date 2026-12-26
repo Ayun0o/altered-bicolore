@@ -62,6 +62,13 @@
     return out;
   }
 
+  // Toutes les vraies uniques d'une faction, prêtes à afficher (MAP : les cartes du site, pour les noms)
+  async function all(q, MAP) {
+    const out = []; await Promise.all(['CORE', 'ALIZE', 'BISE', 'CYCLONE', 'DUSTER', 'EOLE'].flatMap(s => FAC.map(async h => { const b0 = Object.values(MAP).find(c => c.r.startsWith('ALT_' + s + '_B_' + h + '_') && c.t === 'CHARACTER'); if (!b0) return; await bank(b0, q); const j = await banks[s + '_' + h]; if (!j) return;
+      for (const n in j.f) if (j.f[n][q]) { const b = MAP['ALT_' + s + '_B_' + h + '_' + n + '_R1'] || MAP['ALT_' + s + '_B_' + h + '_' + n + '_C']; if (b) out.push(...await bank(b, q)); } })));
+    return out;
+  }
+
   // Valide une carte unique reçue (deck d'un adversaire, compte…)
   function sanitize(c) {
     if (!c || typeof c !== 'object' || !/^ALT_[A-Z0-9]+_B_[A-Z]{2}_\d+_U_\d+$/.test(c.r || '')) return null;
@@ -114,5 +121,5 @@
   }
   if (typeof document !== 'undefined') document.head.insertAdjacentHTML('beforeend', '<style>.uqo .uqt{line-height:1.27}.uqo .uqm{padding:1.7cqw 2.9cqw}.uqo .uqs{padding:1.4cqw 2.9cqw;font-size:.92em}.uqo .uqp{display:block}.uqo .uqp+.uqp{margin-top:1.1cqw}.uqo .uqg{margin-top:0}.uqo .uqy{min-width:1.25em;text-align:center;box-sizing:border-box}.asy{width:1.12em;height:1.12em;vertical-align:-.2em;fill:currentColor;display:inline-block}.uqo .uqi{background:none;color:inherit;padding:0;font-size:1em}.uqo .uqn{border-radius:50%;padding:0;background:#1d1812}.uqo .uqV,.uqo .uqM,.uqo .uqO{width:1.3em;height:1.3em;padding:0;border-radius:50%;vertical-align:-.28em;background:#76b62c center/74% no-repeat}.uqo .uqM{background-color:#c08032}.uqo .uqO{background-color:#3a76c6}.uqo .uqV{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M19%204C11%204%206%208.5%206%2014.5c0%201.2.3%202.3.7%203.2L4.5%2020l1.3%201.3%202.1-2.1c.9.5%202%20.8%203.3.8C17%2020%2020%2014%2019%204zm-8%2014c-.7%200-1.3-.1-1.9-.4l5.6-5.6-1.3-1.3-5.6%205.6c-.2-.5-.3-1.1-.3-1.8%200-4.4%203.5-8.1%2010.4-8.6C17.6%2012.6%2015%2018%2011%2018z%22/%3E%3C/svg%3E")}.uqo .uqM{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M9.5%205%203%2019h18l-5.5-8.5-2.6%203.9zm0%204%201.9%204-1.3%202H6z%22/%3E%3C/svg%3E")}.uqo .uqO{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M12%203s-6%206.7-6%2010.8a6%206%200%200%200%2012%200C18%209.7%2012%203%2012%203z%22/%3E%3C/svg%3E")}</style>');
 
-  root.AltUniques = { parseCode, fetchRef, familyOf, imageRef, sanitize, bank, overlay, sym };
+  root.AltUniques = { parseCode, fetchRef, familyOf, imageRef, sanitize, bank, all, overlay, sym };
 })(typeof window !== 'undefined' ? window : globalThis);

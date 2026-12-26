@@ -596,6 +596,25 @@ body[data-mood=noon] #adv::before,body[data-mood=noon] #adv::after{box-shadow:0 
 .rgbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
 .rgtop{display:flex;align-items:center;gap:8px;font-size:15px}
 .rgtrack{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap}
+.tot.prev.ph{outline:2px dashed #ffe08a;outline-offset:2px;border-radius:9px;background:#0009}
+#endBox{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:radial-gradient(circle at 50% 30%,#1b2350fa,#060814fd 70%);color:#fff;animation:ebin .5s ease-out both;padding:12px;overflow:auto}
+#endBox.lose{background:radial-gradient(circle at 50% 30%,#2b2f3cfa,#07080cfd 70%)}
+@keyframes ebin{from{opacity:0}}@keyframes ebup{from{opacity:0;transform:translateY(18px)}}@keyframes erot{to{transform:rotate(360deg)}}
+.eb{width:min(100%,440px);display:grid;justify-items:center;gap:10px;text-align:center}.eb>*{animation:ebup .55s ease-out both}.eb>:nth-child(2){animation-delay:.12s}.eb>:nth-child(3){animation-delay:.2s}.eb>:nth-child(4){animation-delay:.3s}.eb>:nth-child(5){animation-delay:.4s}.eb>:nth-child(6){animation-delay:.5s}
+.ehero{position:relative;width:148px;height:148px;display:grid;place-items:center}.ehero i{width:132px;height:132px;border-radius:50%;background:center 30%/172% no-repeat #222;border:3px solid #f0cf7a;box-shadow:0 0 0 5px #0008,0 0 34px color-mix(in srgb,var(--fc) 70%,transparent);z-index:1}
+.eray{position:absolute;inset:-58px;border-radius:50%;background:repeating-conic-gradient(#ffd97a55 0 8deg,transparent 8deg 24deg);-webkit-mask-image:radial-gradient(circle,#000 32%,transparent 68%);mask-image:radial-gradient(circle,#000 32%,transparent 68%);animation:erot 60s linear infinite}
+.lose .eray{display:none}.lose .ehero i{border-color:#8f97ab;filter:saturate(.75)}
+.eb h2{margin:6px 0 0;font:600 46px/1 Spectral,Georgia,serif;letter-spacing:.02em;color:#ffe3a0;text-shadow:0 2px 18px #f5c51866}.lose h2{color:#cfd6e6;text-shadow:none}.eb p{margin:0;color:#ffffffb8;font-size:15px}
+.erace{width:100%;background:#ffffff0f;border:1px solid #ffffff1f;border-radius:14px;padding:10px 12px 6px}.erace>span{display:flex;justify-content:space-between;align-items:baseline;font-size:15px}.erace small,.emvp small{color:#ffffff99;font-size:12px}.erace svg{width:100%;display:block}.erace text{font:500 10px Inter,sans-serif;fill:#ffffff88}
+.emvp{width:100%;display:grid;grid-template-columns:74px 1fr;gap:12px;align-items:center;text-align:left;background:#ffffff0f;border:1px solid #ffffff1f;border-radius:14px;padding:8px 12px}.emvp img{width:100%;border-radius:6px;display:block}.emvp span{display:grid;gap:2px}.emvp b{font-size:17px}.emvp em{font-style:normal;font-size:13px;color:#ffffffc4}
+.ebt{display:grid;grid-template-columns:auto 1fr;gap:9px;width:100%;margin-top:4px}.ebt.e3{grid-template-columns:auto auto 1fr}.ebt button{min-height:50px;border-radius:12px;font-size:16px}
+@media(max-width:700px){#endBox{align-items:stretch;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}.eb{align-content:start;grid-template-rows:auto auto auto auto auto 1fr;min-height:100%;padding-top:22px}.ebt{align-self:end;grid-row:-2/-1}}
+.rgfoe{display:grid;grid-template-columns:128px minmax(0,1fr);gap:0;margin:6px 0 14px;border-radius:14px;overflow:hidden;border:1.5px solid var(--fc);background:linear-gradient(100deg,color-mix(in srgb,var(--fc) 34%,#0d1020),#0d1020 75%);box-shadow:0 8px 24px #0006}
+.rgfoea{min-height:132px;background:center 33%/178% no-repeat #222;-webkit-mask-image:linear-gradient(90deg,#000 70%,transparent);mask-image:linear-gradient(90deg,#000 70%,transparent)}
+.rgfoet{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:10px 14px 10px 4px;color:#fff;min-width:0}
+.rgfoet small{font-size:12px;letter-spacing:.04em;color:#ffffffb8}.rgfoet b{font-size:20px;line-height:1.15;font-family:Spectral,Georgia,serif}.rgfoet i{font-style:normal;font-weight:700;font-size:13px;color:color-mix(in srgb,var(--fc) 45%,#fff)}
+.rgfoec{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}.rgfoec em{font-style:normal;font-size:12px;font-weight:600;padding:2px 8px;border-radius:9px;background:#ffffff1c;color:#fff}
+.rgfoe.mini{border-color:#c9b26a;box-shadow:0 0 0 2px #c9b26a44,0 8px 24px #0007}.rgfoe.mini small{color:#f0d68a}.rgfoe.boss{border-color:#f5c518;box-shadow:0 0 0 2px #f5c51855,0 0 26px #f5c51833}.rgfoe.boss small{color:#f5c518}
 .rgn{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);font-weight:700;font-size:14px;opacity:.6}
 .rgn.done{background:#3c8a4a;border-color:#3c8a4a;color:#fff;opacity:1}.rgn.cur{border-color:#f5c518;color:#f5c518;opacity:1;box-shadow:0 0 10px #f5c51866}.rgn.boss{width:40px;height:40px}.rgn.mini{border-color:#c9a227}
 .rgstats{width:100%;border-collapse:collapse;font-size:13px}.rgstats th,.rgstats td{padding:4px 6px;text-align:center;border-bottom:1px solid var(--line)}.rgstats td:first-child,.rgstats th:first-child{text-align:left}
@@ -1198,17 +1217,17 @@ body.rgon{overflow-x:clip}
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/i18n.js?v=1798259395"></script>
-<script src="js/uniques.js?v=1798250823"></script>
+<script src="js/uniques.js?v=1798287067"></script>
 <script src="js/dlg.js?v=1798246416"></script>
 <script src="js/cloud.js?v=1798259866"></script>
 <script src="js/formats.js?v=1795801233"></script>
 <script src="js/engine.js?v=1798250823"></script>
 <script src="js/ai.js?v=1798258252"></script>
 <script src="js/net.js?v=1798259395"></script>
-<script src="js/rogue.js?v=1798259866"></script>
+<script src="js/rogue.js?v=1798287067"></script>
 <script src="js/lang.js?v=1798250823"></script>
 <script src="js/fx.js?v=1798260858"></script>
-<script src="js/play.js?v=1798261104"></script>
+<script src="js/play.js?v=1798287067"></script>
 <script>
 (function(){const b=document.body,t=document.getElementById('sideTab'),bg=document.getElementById('sideBg'),log=document.getElementById('log');
  t.onclick=()=>{b.classList.add('sideopen');t.classList.remove('new')};bg.onclick=()=>b.classList.remove('sideopen');

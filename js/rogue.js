@@ -212,6 +212,15 @@
   let MUTT = null;
   document.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { const b = document.querySelector('#rogue .rgmres [data-rg=mutkeep]'); if (b && !$('rogue').classList.contains('hidden')) { e.preventDefault(); b.click(); } } });
   const deckBar = (run, right) => '<div class="rgbar"><button data-rg="org">🃏 <span class=\"rgvm\">' + L('Voir mon deck', 'View my deck') + '</span><span class=\"rgvs\">Deck</span> (' + deckCount(run.deck) + ')</button><span class="rgbarr">' + right + '</span></div>';
+  // L'adversaire du prochain combat, annoncé avant de se battre (rares et uniques comptées dès que son deck est prêt)
+  function foeBox(run) {
+    const DB = P().DB, w = foeOf(run, run.i), h = DB[starter(w.f).hero], boss = run.i === FIGHTS - 1, mini = MINI.includes(run.i), b = bonusTxt(edge(run, run.i)), em = x => '<em>' + x + '</em>';
+    enemyDeck(JSON.parse(JSON.stringify(run)), run.i).then(e => {
+      const el = document.querySelector('#rogue .rgfoec'); if (!el) return; const n = t => Object.entries(e.d.cards).reduce((a, [r, k]) => a + (DB[r] && DB[r].y === t ? k : 0), 0), nr = n('R'), nu = n('U');
+      el.innerHTML = [nr ? nr + ' ' + L(nr > 1 ? 'rares' : 'rare', nr > 1 ? 'rares' : 'rare') : L('deck de départ', 'starter deck'), nu ? nu + ' ' + L(nu > 1 ? 'uniques' : 'unique', nu > 1 ? 'uniques' : 'unique') : '', b].filter(Boolean).map(em).join('');
+    });
+    return '<div class="rgfoe' + (boss ? ' boss' : mini ? ' mini' : '') + '" style="--fc:' + FC[w.f] + '"><span class="rgfoea" style="background-image:url(\'img/' + P().LANG + '-hd/' + esc(h.r) + '.webp\')"></span><span class="rgfoet"><small>' + (boss ? '👑 ' + L('Le boss', 'The boss') : mini ? '★ ' + L('Mini-boss', 'Mini-boss') : L('Prochain adversaire', 'Next opponent')) + '</small><b>' + esc(NM(h)) + '</b><i>' + FN[w.f] + '</i><span class="rgfoec">' + (b ? em(b) : '<em>…</em>') + '</span></span></div>';
+  }
   function screen() {
     const run = load(); if (!run) return choose();
     if (P().DB) for (const c of Object.values(run.uq || {})) P().DB[c.r] = c;
@@ -219,9 +228,8 @@
     if (run.org) return organize(run);
     if (run.reward) return reward(run);
     const DB = P().DB, b = edge(run, run.i);
-    show('<div class="rgbox"><div class="rgtop">' + facLine(run) + ' · ' + esc(NM(DB[run.deck.hero])) + tokens(run) + '<span style="margin-left:auto;font-size:20px;color:#e0546a">' + hearts(run.lives) + '</span></div>' + track(run) +
-      '<p class="note">' + (run.i === FIGHTS - 1 ? L('Dernier combat : le boss, avec un deck très amélioré.', 'Final fight: the boss, with a heavily upgraded deck.') : L('Combat ', 'Fight ') + (run.i + 1) + ' / ' + FIGHTS + ' · ' + (MINI.includes(run.i) ? L('★ Mini-boss : un adversaire nettement plus coriace.', '★ Mini-boss: a noticeably tougher opponent.') : L('Ton adversaire a un deck plus fort à chaque combat.', 'Your opponent’s deck gets stronger every fight.'))) +
-      (bonusTxt(b) ? '<br>⚔️ ' + L('Avantage de l’adversaire : ', 'Opponent’s edge: ') + bonusTxt(b) : '') + (run.heat ? '<br>🔥 ' + L('Menace niveau ', 'Threat level ') + run.heat : '') + '</p>' +
+    show('<div class="rgbox"><div class="rgtop">' + facLine(run) + ' · ' + esc(NM(DB[run.deck.hero])) + tokens(run) + '<span style="margin-left:auto;font-size:20px;color:#e0546a">' + hearts(run.lives) + '</span></div>' + track(run) + foeBox(run) +
+      (run.heat ? '<p class="note">🔥 ' + L('Menace niveau ', 'Threat level ') + run.heat + '</p>' : '') +
       '<div class="row rgmain" style="gap:8px;flex-wrap:wrap"><button class="pri" data-rg="fight"' + (deckCount(run.deck) < MINDECK ? ' disabled title="' + L('Il faut au moins 39 cartes', 'You need at least 39 cards') + '"' : '') + '>⚔️ ' + (canResume(P().saved && P().saved()) ? L('Reprendre le combat', 'Resume the fight') : L('Combattre', 'Fight')) + '</button><button data-rg="org">🃏 ' + L('Organiser mon deck', 'Organise my deck') + ' (' + deckCount(run.deck) + ')</button><button data-rg="quit" style="margin-left:auto">' + L('Abandonner la partie', 'Abandon the run') + '</button></div></div>' + (run.showDeck ? deckView(run) : ''));
   }
   const rareRefs = run => Object.keys(run.deck.cards).filter(r => P().DB[r] && P().DB[r].y === 'R');
